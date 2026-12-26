@@ -311,6 +311,13 @@ export class Game{
       return
     }
     if(s.name==='maze')tickMaze(this)
+    // Safe rooms permit using a flask or spending focus. Persist only a
+    // changed vital, and preserve the entry checkpoint during actual fights.
+    if((s.name==='gates'||s.name==='loot')&&r&&
+      (Math.fround(r.hp)!==d.hero.hp||r.flasks!==d.flasks||Math.fround(r.energy)!==d.focus)){
+      r.hp=Math.max(1,d.hero.hp);r.flasks=d.flasks;r.energy=d.focus
+      this.store()
+    }
     if(s.name==='fight'){
       const alive=d.foes.filter(f=>f.hp>0&&f.enemy)
       if(alive.length===0){

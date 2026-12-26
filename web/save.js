@@ -59,13 +59,15 @@ export function decode(text){
 export class Vault{
   constructor(storage){
     this.seq=0;this.slot=1;this.warning='';this.blocked=false
+    this.raw=[null,null];this.stale=false
     try{this.storage=storage??window.localStorage}catch{this.storage=null}
   }
   read(){
+    this.seq=0;this.slot=1;this.warning='';this.stale=false;this.blocked=false
     let found=0,best=null
     try{
       SLOTS.forEach((key,index)=>{
-        const source=this.storage.getItem(key)
+        const source=this.raw[index]=this.storage.getItem(key)??null
         if(!source)return
         found++
         const file=decode(source)
@@ -77,13 +79,21 @@ export class Vault{
     return best?.save||newSave(crypto.getRandomValues(new Uint32Array(1))[0])
   }
   store(s){
-    if(this.blocked)return false
+    if(this.blocked||this.stale)return false
     if(!validSave(s)){this.warning='Checkpoint could not be verified. Your previous save is safe.';return false}
     try{
+      // Another tab may already have advanced the same character. Comparing
+      // both byte strings also catches replacement by a different save at
+      // the same revision. Never overwrite a newer checkpoint on pagehide.
+      if(SLOTS.some((key,i)=>(this.storage.getItem(key)??null)!==this.raw[i])){
+        this.stale=true
+        this.warning='Progress changed in another tab. Export this session or reload for the latest save.'
+        return false
+      }
       const next=1-this.slot,key=SLOTS[next],data=encode(s,this.seq+1)
       this.storage.setItem(key,data)
       if(this.storage.getItem(key)!==data)throw Error('Storage failed')
-      this.slot=next;this.seq++;this.warning=''
+      this.raw[next]=data;this.slot=next;this.seq++;this.warning=''
       return true
     }catch{
       this.warning='Autosave unavailable. Export your save before closing.'
@@ -93,8 +103,11 @@ export class Vault{
   take(text){
     const file=decode(text)
     if(!file)return null
+    // Confirmation explicitly replaces the current character. Base this
+    // revision on the latest visible save, including changes from other tabs.
+    this.read()
     this.blocked=false
-    this.store(file.save)
+    if(!this.store(file.save))this.warning='Imported for this session only. Export before closing.'
     return file.save
   }
   download(s){

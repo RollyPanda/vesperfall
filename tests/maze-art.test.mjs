@@ -44,11 +44,13 @@ test('all 25 courts have a continuous floor, free centers and exits matching the
   maze.root.updateMatrixWorld()
   floor.geometry.computeBoundingBox()
   const {min,max}=floor.geometry.boundingBox
-  assert.deepEqual(min.toArray().map((v,i)=>i===1?0:v),[-room.rx,0,-room.rz])
+  assert.equal(min.x,-room.rx);assert.equal(min.z,-room.rz)
   assert.deepEqual(max.toArray(),[room.rx,0,room.rz])
   const ray=new Raycaster()
   for(let i=0;i<25;i++){
     const {x,z}=cellCenter(i)
+    ray.set(new Vector3(x,1,z),new Vector3(0,-1,0))
+    assert.ok(ray.intersectObject(floor)[0]?.distance<=1.06,'floor missing in court '+i)
     for(const [dx,dz,distance,neighbor] of [[1,0,4.5,i+1],[-1,0,4.5,i-1],[0,1,5,i+5],[0,-1,5,i-5]]){
       ray.set(new Vector3(x,1.25,z),new Vector3(dx,0,dz))
       const hit=ray.intersectObject(stone)[0]?.distance??Infinity

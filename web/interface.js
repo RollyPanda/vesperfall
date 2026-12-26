@@ -42,7 +42,7 @@ export class Interface {
           g.save=g.vault.take(text)
           g.audio.settings(g.save.settings)
           if(g.view)g.view.options=g.save.settings
-          g.title();this.notify('Save imported')
+          g.title();this.notify(g.vault.warning||'Save imported',g.vault.warning?9000:2700)
         })
       }catch{this.notify('Invalid save file. Your character is unchanged.',4500)}
     })
