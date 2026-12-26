@@ -148,6 +148,9 @@ impl Sim {
     fn steer(&self, f: Foe, desired: V) -> V {
         // Steer around actual column circles, retaining the side until clear.
         let p = f.b.p;
+        if let Some(d) = self.maze.steer(p, self.hero.b.p, f.radius) {
+            return d;
+        }
         let mut d = desired;
         for o in &self.objects {
             let diff = o.p - p;

@@ -1,3 +1,4 @@
+import {cellCenter,where,blocked,mayDelve,seals} from './maze.js'
 import {art,icon,kbd,insignia,label,num} from './glyphs.js'
 import {BIOMES,ENEMIES,WEAPON_ARTS,distance,ROUTES,routeName} from './descent.js'
 import {worldPalette} from './world.js'
@@ -25,7 +26,7 @@ export class HUD{
     <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.save.armory.level}</b></div>
       <div class="meters">${field('blood','HP')+field('vigor','STA')+field('spirit','FOCUS')}</div></div>
     <section class="chapter"><div><span>${r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
-      <h3>${BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
+      <h3>${r.maze?r.name:BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
     <div id="boss"></div><div id="world-labels"></div><div id="floats"></div><div id="prompt"></div>
     <div id="arrival"></div><div id="chain"></div><div id="cue"></div>
     <div class="bottom-left">
@@ -103,6 +104,12 @@ export class HUD{
       else ctx.arc(x,z,size,0,2*Math.PI)
       ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle='rgba(6,13,23,.9)';ctx.stroke()
     }
+    if(r.maze){
+      ctx.fillStyle='#ccc4b2'
+      for(const {x,z,hx,hz} of r.walls)ctx.fillRect((x-hx)*k,(z-hz)*k,2*hx*k,2*hz*k)
+      r.seals.forEach((id,i)=>{if(!stage.excursion.seals.includes(i))dot(cellCenter(id),9,'#ffdc89',true)})
+      if(stage.excursion.seals.length===3)dot(cellCenter(2),11,'#82fbff',true)
+    }
     for(const p of r.pillars)dot(p,p.r*k,'#77828e')
     for(const f of d.foes)if(f.hp>0&&f.kind!=='urn')dot(f,f.boss?10:6,f.enemy?'#ff8677':'#df9bff',f.boss||f.elite)
     if(stage.name==='gates')for(const gate of r.gates)dot(gate,9,ROUTES[gate.type].color,true)
@@ -126,7 +133,7 @@ export class HUD{
     const g=this.g,v=g.view,b=d.hero,r=g.room,seen=new Set()
     let boss=null
     for(const f of d.foes){
-      if(f.hp<=0||f.kind==='urn')continue
+      if(f.hp<=0||f.kind==='urn'||blocked(r,b,f))continue
       if(f.boss)boss=f
       const wind=f.action==='windup'
       const locked=v.lock===f.id
@@ -153,9 +160,17 @@ export class HUD{
       <div><i style="width:${boss.hp/boss.max*100}%"></i><u style="width:${boss.poise/boss.maxPoise*100}%"></u></div>
       <span>${Math.ceil(boss.hp)} / ${Math.ceil(boss.max)}${boss.enraged?'  ·  ENRAGED':''}</span>`:'')
     const tag=(p,i,t,c,y=2.7)=>{
+      if(blocked(r,b,p))return
       const pt=v.project(p.x,y,p.z)
       if(pt.behind||pt.y<40||pt.x<12||pt.x>v.w-12)return
       this.mark(60+i,pt,`<span style="color:${c}">${t}</span>`,'sign',seen)
+    }
+    if(r.maze){
+      r.seals.forEach((id,i)=>{const p=cellCenter(id)
+        if(distance(p,b)<14)tag(p,i,s.excursion.seals.includes(i)?'Restored':['I · Moon','II · Thorn','III · Ash'][i],'#ffdda4',3.04)
+      })
+      if(!s.excursion.cache&&distance(cellCenter(r.secret),b)<6.5)tag(cellCenter(r.secret),4,'Hidden reliquary','#ffe6b1',2.2)
+      tag({x:0,z:-24},5,s.excursion.seals.length===3?'Unsealed':'The northern arch','#98e4eb',3.75)
     }
     if(s.name==='gates')r.gates.forEach((p,i)=>tag(p,i,kbd(i+1)+' '+routeName(p.type,r.depth+1),ROUTES[p.type].color,4.25))
     if(s.name==='loot')tag(s.loot,0,'Reliquary','#ffda86',1.91)
@@ -167,13 +182,22 @@ export class HUD{
     const g=this.g,r=g.room,h=d.hero
     const alive=d.foes.filter(f=>f.enemy&&f.hp>0).length
     let prompt='',objective=r.route.label
+    if(s.name==='maze'){
+      const near=where(g)
+      objective='Seals  ·  '+s.excursion.seals.length+' / 3'
+      if(near.goal==='seal')prompt=kbd('F')+' Challenge the '+seals[near.index]+' keepers'
+      else if(near.goal==='cache')prompt=kbd('F')+' Open the hidden reliquary'
+      else if(near.goal==='battle')objective+='   ·   '+alive+' left'
+      else if(near.goal==='exit'&&s.excursion.seals.length===3)prompt=kbd('F')+' Escape the Hollow Ways'
+      else prompt=kbd('M')+' Map  ·  '+(s.excursion.seals.length===3?'Return to the north arch':'Find the numbered shrines')
+    }
     if(s.name==='fight')objective+=r.boss?'':'  ·  '+alive+(r.waves.length?'   /   Wave '+(s.wave+1):' left')
     if(s.name==='loot'){prompt=kbd('F')+' Open reliquary';objective='Collect your spoils'}
     if(s.name==='trader'){prompt=kbd('F')+' Visit the smith';objective='A moment of rest'}
     if(s.name==='gates'){
       const i=r.gates.findIndex(p=>distance(p,h)<3.65)
       prompt=kbd('F')+(i<0?' Choose your route':' Travel to '+routeName(r.gates[i].type,r.depth+1))
-      objective='Enter a gate'
+      objective=mayDelve(g.run)?'M  ·  Hidden passage found':'Enter a gate'
     }
     if(s.name==='practice')prompt=kbd('F')+' Change opponent'
     if(s.name==='puzzle'){
@@ -184,7 +208,7 @@ export class HUD{
     setHTML(this.el.prompt,prompt)
     const hints=g.save.settings.tips
     let text=''
-    if(!prompt&&s.ready)text=`${kbd('W A S D')} Move to begin ${kbd('J')} or click to strike ${kbd('H')} Controls`
+    if(!prompt&&s.ready&&hints)text=`${kbd('W A S D')} Move to begin ${kbd('J')} or click to strike ${kbd('H')} Controls`
     else if(!prompt&&hints&&r.depth===1&&s.age<13)text=`${kbd('J')} Combo ${kbd('Shift')} Parry ${kbd('Space')} Roll ${kbd('Tab')} Lock on`
     else if(!prompt&&hints&&r.type==='ward'&&s.age<6)text='Shatter the violet wardstone to remove enemy protection.'
     else if(!prompt&&hints&&r.type==='meteor'&&s.age<5)text='Step outside the violet circles before they burst.'

@@ -78,6 +78,7 @@ export class Controls{
     else if(code==='Tab'){e.shiftKey?g.lock(true):g.lock()}
     else if(code==='KeyF')g.interact()
     else if(code==='KeyM')g.panel('map')
+    else if(code==='KeyG'&&g.stage.name==='gates')g.panel('map')
     else if(code==='KeyI'||code==='KeyB')g.panel('armory')
     else if(code==='KeyT')g.panel('armory',{tab:'talents'})
     else if(code==='KeyH'||code==='Slash')g.panel('help')

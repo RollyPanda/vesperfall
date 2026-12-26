@@ -1,6 +1,7 @@
 import {icon,insignia,button,small,time,kbd,label,itemArt,art,num,esc,rule} from './glyphs.js'
 import * as A from './armory.js'
 import * as D from './descent.js'
+import {drawMap,mayDelve,inMaze} from './maze.js'
 import {arsenal,itemSummary} from './arsenal.js'
 
 const fmt=n=>String(n).padStart(2,'0')
@@ -37,7 +38,7 @@ function pause(g){
     ${button('help','How to play','help')}
     ${button('options','Options','settings')}
     ${button('title','Return to title','back')}
-    <p class="dim">${g.training?'Practice has no cost.':s.run?.claimed?'Rewards are saved.':'Your checkpoint is the entrance of this chamber.'}</p></div>`,'slim','resume')
+    <p class="dim">${g.training?'Practice has no cost.':inMaze(s.run)?'Your last maze checkpoint is saved.':s.run?.claimed?'Rewards are saved.':'Your checkpoint is the entrance of this chamber.'}</p></div>`,'slim','resume')
 }
 function settings(g,p){
   const s=g.save.settings
@@ -87,7 +88,7 @@ function help(g,p){
       ['Tab / MMB','Lock onto a target. Shift + Tab cycles targets. Z faces the way your knight is looking.'],
       ['F','Use a shrine, open loot or travel. Once gates open you can press 1 or 2 to travel directly.'],
       ['I / T','Equipment and talent trees. Change gear before a fight or after clearing a room.'],
-      ['M','Route map, relics and current path.'],
+      ['M','Open the map. After chambers 2, 5, 8 and 11, look for the optional Hollow Ways.'],
       ['Esc / P','Pause. H opens this manual.']
     ]):page==='build'?`<h3>Break the crown</h3><p>Choose a route through twelve chambers. Each fourth chamber holds a sovereign. After the final victory, retire or descend into harder cycles.</p>
     <h3>Equipment lasts</h3><p>Forge a slot with silver. Its rank and rune carry over when you equip something new. Lock gear to keep it safe from salvage. Duplicates strengthen rune types.</p>
@@ -108,7 +109,7 @@ function custom(g,p){
 }
 function reward(g){
   const r=g.run,p=r.pending,a=g.save.armory
-  const extra=r.type==='shrine',need=!p.picked.length&&p.offered.length>0
+  const extra=!p.excursion&&r.type==='shrine',need=!p.picked.length&&p.offered.length>0
   const choices=p.offered.map(id=>{
     const t=D.relic(id),chosen=p.picked.includes(id)
     const price=extra&&p.picked.length===1?Math.ceil(g.stats.hp*.2):0
@@ -116,9 +117,9 @@ function reward(g){
     return `<button class="relic ${chosen?'selected':''}" data-act="relic:${id}" ${can?'':'disabled'}>
       <span>${icon(chosen?'check':t.icon,29)}</span><h4>${t.name}</h4><p>${t.desc}</p>${price&&!chosen?`<small class="neg">Offer ${price} HP</small>`:''}</button>`
   }).join('')
-  const trade=r.type==='trader'?`<h4>Wandering smith · ${p.traded?'Trade complete':a.silver+' silver'}</h4><div class="row wrap trades">${D.TRADES.map(([id,name,price])=>button('trade:'+id,name+' · '+price,'','compact',p.traded||price>a.silver)).join('')}</div>`:''
+  const trade=!p.excursion&&r.type==='trader'?`<h4>Wandering smith · ${p.traded?'Trade complete':a.silver+' silver'}</h4><div class="row wrap trades">${D.TRADES.map(([id,name,price])=>button('trade:'+id,name+' · '+price,'','compact',p.traded||price>a.silver)).join('')}</div>`:''
   const runes=p.runes.map(id=>A.RUNES.find(r=>r.id===id).name).join(', ')
-  return part('Chamber '+fmt(r.depth)+'  ·  '+(p.secret?'Perfect chime':'Cleared'),p.levels?'Level '+a.level+' reached':'The reliquary',`
+  return part('Chamber '+fmt(r.depth)+'  ·  '+(p.excursion?'Hollow Ways':p.secret?'Perfect chime':'Cleared'),p.levels?'Level '+a.level+' reached':'The reliquary',`
     <div class="payout row wrap"><b>+${p.silver} silver</b><span>+${p.xp} XP</span><span class="pos">+${Math.round(p.healed)} HP</span>
     ${runes?`<span>Rune · ${runes}</span>`:''}${p.salvage?`<span>Bag full · ${p.salvage} auto-salvaged</span>`:''}</div>
     <div class="drops">${p.items.map(id=>a.bag.find(it=>it.id===id)).filter(Boolean).map(it=>itemSummary(g.save,it)).join('')}</div>
@@ -131,6 +132,16 @@ function reward(g){
 function atlas(g){
   const r=g.run
   if(!r)return ''
+  if(inMaze(r)){
+    const q=r.excursion
+    return part('Optional expedition','The Hollow Ways',`<div class="maze-layout">${drawMap(g.room,q,g.data.hero)}
+      <section><h3>${q.seals.length} of 3 seals</h3><p>Reach each numbered shrine. Press F to challenge its keepers. Light all three to unseal the north arch.</p>
+      <p>Each victory saves a checkpoint. Death ends your descent.</p><div class="maze-legend"><p>▲ Your knight  ·  North is up</p><p>I, II, III  ·  Seal shrines</p><p>✦ Northern arch</p><p>✓ Restored seal</p></div>
+      <p class="gold">An Exalted item, two runes and a relic await beyond the arch.</p>
+      ${button('back','Keep exploring','map','primary')}
+      ${button('retreat','Return to gates','back','thin compact',!!g.stage.skirmish)}
+      <small>Retreat is available outside combat.</small></section></div>`,'wide')
+  }
   const gates=g.room.gates,open=g.stage.name==='gates'
   const first=r.depth-D.cycleOf(r.depth)+1
   return part('Chamber '+fmt(r.depth)+'  ·  Seed '+r.seed,'Descent map',`<div class="route-line">${Array.from({length:12},(_,idx)=>{
@@ -143,6 +154,7 @@ function atlas(g){
     return `<button data-act="gate:${i}" class="route" style="--path:${route.color}" ${open?'':'disabled'}>${icon(route.icon,28)}
       <span><b>${D.routeName(type,r.depth+1)}</b><small>${route.desc}</small></span>${kbd(i+1)}</button>`
   }).join('')}</div>
+  ${mayDelve(r)?`<button data-act="delve" class="side-route">${icon('eclipse',32)}<span><b>The Hollow Ways · Optional</b><small>Explore a maze and recover three seals. Risk your descent for Exalted gear, two runes and a relic.</small></span>${icon('forward',22)}</button>`:''}
   <h4>Bound relics · ${r.relics.length}</h4><div class="bound">${r.relics.map(id=>{
     const t=D.relic(id)
     return `<div>${icon(t.icon)}<span><b>${t.name}</b><small>${t.desc}</small></span></div>`

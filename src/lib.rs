@@ -5,8 +5,9 @@
 #[allow(unsafe_code, dead_code)] // Export names via no_mangle, no unsafe Rust blocks.
 mod api;
 mod enemy;
+mod maze;
 mod player;
 mod sim;
-mod types;
 #[cfg(test)]
 mod tests;
+mod types;

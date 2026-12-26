@@ -1,3 +1,4 @@
+import {validExcursion} from './maze.js'
 import {validArmory,RUNES} from './armory.js'
 import {DYES,MEDALS,ENEMIES,ROUTES,OATHS,RELICS,hash,newSave,routes} from './descent.js'
 
@@ -24,7 +25,9 @@ export function validSave(s){
       ||!Array.isArray(b.mastery)||b.mastery.length!==3||!b.mastery.every(n=>ints(n))
       ||typeof b.kills!=='object'||Array.isArray(b.kills)||!Object.entries(b.kills).every(([k,v])=>Object.hasOwn(ENEMIES,k)&&ints(v))
       ||!known(b.medals,MEDALS.map(m=>m[0]))||!known(b.relics,loot)||!validSummary(b.lastRun))return false
+    if(b.labyrinths!==undefined&&!ints(b.labyrinths))return false
     if(r===null)return true
+    if(!validExcursion(r))return false
     if(!ints(r.seed,1,0xffffffff)||!ints(r.depth,1,100000)||!known(r.oaths,allowedOaths)||!mode(r.mode)
       ||!known(r.relics,loot)||!bool(r.daily)||!bool(r.claimed)||!bool(r.won)||!ok(r.hp,1,1000)
       ||!ok(r.energy,0,100)||!ints(r.flasks,0,5)||!['kills','parries','time','silver','rooms','secrets'].every(k=>ok(r[k]))

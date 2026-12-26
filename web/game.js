@@ -6,6 +6,8 @@ import {GameView} from './view.js'
 import {Controls} from './controls.js'
 import * as D from './descent.js'
 import * as A from './armory.js'
+import {excursionRoom,inMaze,mayDelve} from './maze.js'
+import {tickMaze,mazeInteract} from './expedition.js'
 import {Interface} from './interface.js'
 
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1
@@ -44,7 +46,7 @@ export class Game{
   }
   get run(){return this.training?this.practiceRun:this.save.run}
   get data(){return this.engine.data}
-  get mutable(){return !this.stage||this.training||this.run?.claimed||this.stage.ready}
+  get mutable(){return !this.stage||this.training||this.run?.claimed&&!inMaze(this.run)||this.stage.ready}
   get stats(){return this.training?A.stats(this.save.armory):D.sheet(this.save)}
   get look(){
     const arm=this.save.armory,weapon=A.equipped(arm,'weapon')
@@ -63,7 +65,7 @@ export class Game{
   }
   soundscape(){
     this.audio.scene({menu:!this.stage,paused:this.screen!=='play'&&!!this.stage,biome:this.room?.biome||0,
-      boss:this.room?.boss||false,combat:this.stage?.name==='fight'})
+      boss:this.room?.boss||false,combat:this.stage?.name==='fight'||!!this.stage?.skirmish})
   }
   panel(screen,params={},remember=true){
     if(this.loading||this.stage?.dead&&screen!=='result')return
@@ -137,7 +139,7 @@ export class Game{
     this.training=training
     if(!this.run)return this.title()
     this.input.release();this.loading=true;this.stack.length=0
-    const r=this.run,room=this.room=D.buildRoom(r)
+    const r=this.run,room=this.room=inMaze(r)?excursionRoom(r):D.buildRoom(r)
     if(training&&this.practiceKind!=='dummy')room.spawns=[{kind:this.practiceKind,x:0,z:0}]
     this.screen='loading';this.ui.show('loading')
     try{
@@ -151,8 +153,9 @@ export class Game{
       const s=this.stats
       this.engine.room(room,s,training?s.hp:r.hp,r.energy,r.flasks)
       this.tally=D.tally()
-      const name=training?'practice':r.claimed?r.pending?'loot':'gates':room.type==='vault'?'puzzle':room.type==='trader'?'trader':'fight'
-      this.stage={name,ready:!r.claimed,age:0,played:[],beat:-1,wave:0,cleared:false,ended:false,dead:false,loot:{x:0,z:room.startZ-3},
+      if(room.maze){this.engine.wasm.control(0,room.checkpoint.x,room.checkpoint.z);this.engine.read()}
+      const name=room.maze?'maze':training?'practice':r.claimed?r.pending?'loot':'gates':room.type==='vault'?'puzzle':room.type==='trader'?'trader':'fight'
+      this.stage={name,ready:room.maze||!r.claimed,excursion:room.maze?r.excursion:null,age:0,played:[],beat:-1,wave:0,cleared:false,ended:false,dead:false,loot:{x:0,z:room.startZ-3},
         delay:0,meteor:2.8,steps:0,hint:0,lastSafe:1}
       this.view.draw(this.data,this.stage,TICK)
       await frames()
@@ -179,7 +182,7 @@ export class Game{
     if(this.run.depth===12){
       this.audio.sfx('victory')
       this.panel('victory')
-    }else this.ui.notify('Two paths open  ·  Approach a gate or press M',3700,'map')
+    }else this.ui.notify(mayDelve(this.run)?'A hidden path opened  ·  M to explore':'Two gates open  ·  Press M to choose a route',3700,'map')
   }
   pickRelic(id){
     if(!D.pickRelic(this.save,id))return false
@@ -256,6 +259,7 @@ export class Game{
     const s=this.stage,o=this.room,h=this.data.hero
     if(!s||s.dead)return
     s.ready=false
+    if(s.name==='maze'){mazeInteract(this);return}
     if(s.name==='loot'){this.audio.sfx('treasure');this.panel('reward');return}
     if(s.name==='gates'){
       const idx=near(h,o.gates,3.65)
@@ -290,7 +294,7 @@ export class Game{
     const s=this.stage,d=this.data,r=this.run
     s.age+=dt
     this.tally.best=Math.max(this.tally.best,d.streak)
-    if(!s.dead&&!r?.claimed)this.tally.time+=dt
+    if(!s.dead&&(!r?.claimed||s.name==='maze'))this.tally.time+=dt
     const dead=d.hero.hp<=0
     if(dead&&!s.dead){
       s.dead=true;s.age=0;this.input.release()
@@ -306,6 +310,7 @@ export class Game{
       }
       return
     }
+    if(s.name==='maze')tickMaze(this)
     if(s.name==='fight'){
       const alive=d.foes.filter(f=>f.hp>0&&f.enemy)
       if(alive.length===0){

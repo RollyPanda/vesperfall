@@ -11,6 +11,7 @@ pub struct Sim {
     pub perks: u32,
     pub hero: Hero,
     pub foes: Vec<Foe>,
+    pub maze: crate::maze::Labyrinth,
     pub objects: Vec<Obstacle>,
     pub shots: Vec<Shot>,
     pub zones: Vec<Zone>,
@@ -34,6 +35,7 @@ impl Sim {
             perks: 0,
             hero: Hero::new(z),
             foes: Vec::with_capacity(LIMIT),
+            maze: crate::maze::Labyrinth::new(),
             objects: Vec::new(),
             shots: Vec::with_capacity(64),
             zones: Vec::with_capacity(40),
@@ -103,7 +105,9 @@ impl Sim {
     }
     pub fn confine(&self, p: V, r: f32) -> V {
         let b = self.bounds - v(r, r);
-        let mut q = v(p.x.clamp(-b.x, b.x), p.z.clamp(-b.z, b.z));
+        let mut q = self
+            .maze
+            .resolve(v(p.x.clamp(-b.x, b.x), p.z.clamp(-b.z, b.z)), r);
         for o in &self.objects {
             let diff = q - o.p;
             if diff.sq() < (r + o.r) * (r + o.r) {
@@ -119,10 +123,11 @@ impl Sim {
     }
     pub fn intercept(&self, a: V, b: V, r: f32) -> bool {
         let d = b - a;
-        self.objects.iter().any(|o| {
-            let t = ((o.p - a).dot(d) / d.sq().max(0.00001)).clamp(0., 1.);
-            (a + d * t - o.p).sq() < (o.r + r).powi(2)
-        })
+        self.maze.cast(a, b, r)
+            || self.objects.iter().any(|o| {
+                let t = ((o.p - a).dot(d) / d.sq().max(0.00001)).clamp(0., 1.);
+                (a + d * t - o.p).sq() < (o.r + r).powi(2)
+            })
     }
     fn resolve(&mut self) {
         let phase =
@@ -132,7 +137,7 @@ impl Sim {
         for i in 0..n {
             let f = self.foes[i];
             if !f.alive() {
-                self.foes[i].b.p=self.confine(f.b.p,f.radius);
+                self.foes[i].b.p = self.confine(f.b.p, f.radius);
                 continue;
             }
             let mut q = f.b.p;
@@ -423,6 +428,9 @@ impl Sim {
             }
             s.pos += s.dir * (DT * s.speed);
             let mut spent = s.age >= s.life
+                || self
+                    .maze
+                    .cast(s.pos - s.dir * (DT * s.speed), s.pos, s.size * 0.65)
                 || s.pos.x.abs() > self.bounds.x + 0.5
                 || s.pos.z.abs() > self.bounds.z + 0.5
                 || self

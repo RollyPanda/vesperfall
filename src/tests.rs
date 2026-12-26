@@ -22,12 +22,18 @@ fn input(buttons: u32) -> Input {
     }
 }
 
+#[track_caller]
 fn until(g: &mut Sim, buttons: u32, condition: impl Fn(&Sim) -> bool) {
+    drive(g, input(buttons), condition)
+}
+
+#[track_caller]
+fn drive(g: &mut Sim, controls: Input, condition: impl Fn(&Sim) -> bool) {
     for _ in 0..900 {
         if condition(g) {
             return;
         }
-        g.step(input(buttons));
+        g.step(controls);
     }
     panic!(
         "Timed out at {:.2}s, hero {:?}, first foe {:?}",
@@ -37,12 +43,17 @@ fn until(g: &mut Sim, buttons: u32, condition: impl Fn(&Sim) -> bool) {
     );
 }
 
+#[track_caller]
 fn rest(g: &mut Sim) {
     until(g, 0, |s| s.hero.b.anim.act == Act::Idle && s.freeze == 0.);
 }
 
+fn events(g: &Sim, ty: Fx) -> impl Iterator<Item = &Event> {
+    g.events.iter().filter(move |e| e.ty == ty)
+}
+
 fn count(g: &Sim, ty: Fx) -> usize {
-    g.events.iter().filter(|e| e.ty == ty).count()
+    events(g, ty).count()
 }
 
 #[test]
@@ -96,13 +107,7 @@ fn each_weapon_lands_a_three_hit_combo_with_one_finisher() {
             assert!(g.hero.stamina > 30. && g.hero.focus > 0.);
             assert_eq!(count(&g, Fx::Swing), 3);
             assert_eq!(count(&g, Fx::Shot), 1);
-            assert_eq!(
-                g.events
-                    .iter()
-                    .filter(|e| e.ty == Fx::Damage && e.b == 0.)
-                    .count(),
-                3
-            );
+            assert_eq!(events(&g, Fx::Damage).filter(|e| e.b == 0.).count(), 3);
         }
     }
 }
@@ -289,12 +294,7 @@ fn a_wave_hits_each_target_once_even_at_the_last_spawn_slot() {
     assert_eq!(g.spawn(DUMMY, V::ZERO, 1., 1., false), 0);
     g.shoot(Bolt::Wave, 0, V::ZERO, V::NORTH, 20., 18.);
     until(&mut g, 0, |s| s.shots.is_empty());
-    let ids: Vec<_> = g
-        .events
-        .iter()
-        .filter(|e| e.ty == Fx::Damage)
-        .map(|e| e.id)
-        .collect();
+    let ids: Vec<_> = events(&g, Fx::Damage).map(|e| e.id).collect();
     assert_eq!(ids, [1, LIMIT]);
 }
 
@@ -327,12 +327,14 @@ fn a_locked_light_swing_rejects_targets_behind_and_out_of_reach() {
     let mut g = opponent(DUMMY, 2.);
     let lock = g.spawn(DUMMY, v(0., 2.), 1., 1., false);
     g.spawn(DUMMY, v(0., 10.), 1., 1., false);
-    while g.time < 1. && g.history.is_empty() {
-        g.step(Input {
+    drive(
+        &mut g,
+        Input {
             lock,
             ..input(LIGHT)
-        });
-    }
+        },
+        |s| !s.history.is_empty(),
+    );
     assert_eq!(count(&g, Fx::Damage), 1);
     assert!(g.events.iter().any(|e| e.ty == Fx::Damage && e.id == lock));
 }
@@ -382,14 +384,10 @@ fn a_hound_commits_to_its_line_so_a_sidestep_avoids_the_rush() {
         g.step(input(0));
         let f = g.foes[0];
         assert_eq!(f.pattern, Pattern::Rush);
-        for _ in 0..270 {
-            if g.foes[0].b.anim.act == Act::Recover {
-                break;
-            }
-            let dir = if sidestep { f.b.dir.side() } else { V::ZERO };
-            g.step(Input { dir, ..input(0) });
-        }
-        assert_eq!(g.foes[0].b.anim.act, Act::Recover);
+        let dir = if sidestep { f.b.dir.side() } else { V::ZERO };
+        drive(&mut g, Input { dir, ..input(0) }, |s| {
+            s.foes[0].b.anim.act == Act::Recover
+        });
         assert_eq!(g.hero.b.hp == g.hero.b.max, sidestep);
         assert_eq!(count(&g, Fx::Hurt), usize::from(!sidestep));
     }
@@ -407,15 +405,14 @@ fn rain_targets_the_warning_location_even_after_the_player_moves() {
         .iter()
         .any(|z| z.kind == Area::Smite && z.pos == V::ZERO));
     let warnings = g.zones.len();
-    for _ in 0..270 {
-        if g.zones.is_empty() {
-            break;
-        }
-        g.step(Input {
+    drive(
+        &mut g,
+        Input {
             dir: v(1., 0.),
             ..input(0)
-        });
-    }
+        },
+        |s| s.zones.is_empty(),
+    );
     assert_eq!(count(&g, Fx::Burst), warnings);
     assert_eq!(g.hero.b.hp, g.hero.b.max);
 }
@@ -447,12 +444,7 @@ fn summoned_hounds_have_distinct_live_actor_ids() {
     g.foes[0].cd = 0.;
     until(&mut g, 0, |s| count(s, Fx::Spawn) > 0);
     assert_eq!(g.foes[0].pattern, Pattern::Summon);
-    let ids: Vec<_> = g
-        .events
-        .iter()
-        .filter(|e| e.ty == Fx::Spawn)
-        .map(|e| e.id)
-        .collect();
+    let ids: Vec<_> = events(&g, Fx::Spawn).map(|e| e.id).collect();
     assert_eq!(ids, [2, 3]);
     for id in ids {
         let f = g.foes[id - 1];
@@ -468,14 +460,14 @@ fn echo_spends_full_focus_and_replays_only_the_latest_attacks_in_order() {
         if n == 6 {
             g.perks |= 1 << 7;
         }
-        until(&mut g, LIGHT, |s| count(s, Fx::Swing) == 7);
-        rest(&mut g);
-        let moves: Vec<_> = g
-            .events
-            .iter()
-            .filter(|e| e.ty == Fx::Swing)
-            .map(|e| e.c)
-            .collect();
+        // Avoid incidental focus awards from a posture break.
+        g.foes[0].poise = 1000.;
+        for action in [LIGHT, LIGHT, HEAVY, LIGHT, SKILL, HEAVY, LIGHT] {
+            g.step(input(action));
+            rest(&mut g);
+        }
+        let moves: Vec<_> = events(&g, Fx::Swing).map(|e| e.c).collect();
+        assert_eq!(moves.len(), 7);
         assert_eq!(g.history.len(), 6);
         g.events.clear();
         g.hero.stamina = 0.;
@@ -485,10 +477,8 @@ fn echo_spends_full_focus_and_replays_only_the_latest_attacks_in_order() {
         assert_eq!(g.hero.stamina, g.stats[STAMINA]);
         assert_eq!(g.ghost.unwrap().count, n);
         until(&mut g, 0, |s| s.ghost.is_none());
-        let replay: Vec<_> = g
-            .events
-            .iter()
-            .filter(|e| e.ty == Fx::Swing && e.id == 99)
+        let replay: Vec<_> = events(&g, Fx::Swing)
+            .filter(|e| e.id == 99)
             .map(|e| e.c)
             .collect();
         assert_eq!(replay, moves[moves.len() - n..]);
@@ -533,17 +523,12 @@ fn a_leap_ignites_and_slows_then_strikes_again_without_refreshing_the_burn() {
     assert_eq!(g.zones[0].kind, Area::Echo);
     until(&mut g, 0, |s| s.zones.is_empty());
     assert!(g.foes[0].burn < f.burn);
+    assert_eq!(g.hero.streak, 2);
     until(&mut g, 0, |s| s.foes[0].burn == 0. && s.foes[0].slow == 0.);
-    let hits = |style| {
-        g.events
-            .iter()
-            .filter(|e| e.ty == Fx::Damage && e.b == style)
-            .count()
-    };
+    let hits = |style| events(&g, Fx::Damage).filter(|e| e.b == style).count();
     assert_eq!(hits(2.), 1); // landing
     assert_eq!(hits(3.), 1); // aftershock
     assert!(hits(5.) > 1); // periodic fire
-    assert_eq!(g.hero.streak, 2);
 }
 
 #[test]
@@ -645,8 +630,12 @@ fn a_phasing_roll_passes_through_an_actor_but_not_a_pillar() {
 }
 
 #[test]
-fn death_at_a_wall_keeps_the_body_in_bounds() {
-    let mut g = arena();
+fn lethal_knockback_keeps_both_bodies_in_bounds() {
+    let mut g = opponent(GUARDIAN, 100.);
+    let f = g.foes[0];
+    g.damage_foe(0, 2. * f.b.max, 0., V::NORTH, 6., 0);
+    g.step(input(0));
+    assert!(g.foes[0].b.p.z.abs() <= g.bounds.z - f.radius);
     let edge = g.bounds.x - HERO_RADIUS;
     g.hero.b.p = v(edge, 0.);
     g.hurt(0, g.hero.b.max * 2., v(1., 0.), true, false);
@@ -656,4 +645,85 @@ fn death_at_a_wall_keeps_the_body_in_bounds() {
         "corpse at {:?}, max x {edge}",
         g.hero.b.p
     );
+}
+
+#[test]
+fn echo_remains_in_the_arena_even_after_all_targets_die() {
+    let mut g = opponent(GUARDIAN, 2.);
+    g.hero.b.p.x = g.bounds.x - HERO_RADIUS;
+    g.hero.focus = 100.;
+    g.step(input(ECHO));
+    g.damage_foe(0, 2. * g.foes[0].b.max, 0., V::NORTH, 0., 0);
+    until(&mut g, 0, |s| {
+        let Some(ghost) = s.ghost else { return true };
+        let p = ghost.b.p;
+        assert!(
+            p.x.abs() <= s.bounds.x && p.z.abs() <= s.bounds.z,
+            "ghost escaped to {p:?}"
+        );
+        false
+    });
+}
+
+#[test]
+fn repeatedly_raising_guard_cannot_refresh_the_parry_window() {
+    let mut g = arena();
+    g.step(input(GUARD));
+    g.step(input(0));
+    g.step(input(GUARD));
+    assert_eq!(g.hero.b.anim.act, Act::Guard);
+    assert!(g.hero.guard_lock > 0.);
+    assert!(!g.hurt(0, 10., -V::NORTH, false, false));
+    assert_eq!(count(&g, Fx::Block), 1);
+}
+
+#[test]
+fn critical_life_steal_scales_with_damage_but_thorns_cannot_heal_or_crit() {
+    let mut g = opponent(MAUL, 3.);
+    g.hero.b.hp = 40.;
+    g.stats[CRIT] = 100.;
+    g.stats[CRIT_DAMAGE] = 200.;
+    g.stats[STEAL] = 10.;
+    g.stats[THORNS] = 50.;
+    g.stats[ARMOR] = 20.;
+    g.damage_foe(0, 20., 0., V::NORTH, 0., 0);
+    assert_eq!(g.hero.b.hp, 44.);
+    g.hurt(1, 20., -V::NORTH, false, false);
+    assert_eq!(g.hero.b.hp, 28.);
+    let hits: Vec<_> = events(&g, Fx::Damage).map(|e| (e.a, e.c)).collect();
+    assert_eq!(hits, [(40., 1.), (10., 0.)]);
+    assert_eq!(g.hero.streak, 0);
+}
+
+#[test]
+fn the_third_hit_chains_once_to_another_target_and_can_trigger_a_kill() {
+    let mut g = opponent(DUMMY, 2.);
+    g.spawn(HOUND, v(2., -2.), 1., 1., false);
+    g.foes[1].b.hp = 1.;
+    g.hero.b.hp = 50.;
+    g.perks = (1 << 12) | (1 << 16) | (1 << 24);
+    for _ in 0..2 {
+        g.damage_foe(0, 1., 0., V::NORTH, 0., 0);
+    }
+    assert_eq!(count(&g, Fx::Chain), 0);
+    g.damage_foe(0, 1., 0., V::NORTH, 0., 0);
+    assert_eq!(events(&g, Fx::Chain).map(|e| e.id).collect::<Vec<_>>(), [2]);
+    assert!(!g.foes[1].alive());
+    assert!(g.hero.b.hp > 50.);
+    assert_eq!(g.zones.len(), 1);
+    assert_eq!(g.zones[0].kind, Area::Shards);
+}
+
+#[test]
+fn a_duelists_interrupted_windup_never_lands() {
+    let mut g = opponent(DUELIST, 2.);
+    g.foes[0].cd = 0.;
+    g.step(input(0));
+    assert_eq!(g.foes[0].b.anim.act, Act::Windup);
+    g.damage_foe(0, 1., g.foes[0].poise_max, V::NORTH, 0., 0);
+    assert_eq!(g.foes[0].b.anim.act, Act::Stagger);
+    until(&mut g, 0, |s| s.foes[0].b.anim.act == Act::Idle);
+    assert_eq!(count(&g, Fx::Strike), 0);
+    assert_eq!(g.foes[0].poise, g.foes[0].poise_max);
+    assert_eq!(g.hero.b.hp, g.hero.b.max);
 }

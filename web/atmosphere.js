@@ -186,6 +186,13 @@ export class Atmosphere{
       this.light.position.set(8,16,5)
       this.rim.position.set(-4,6,-9)
       this.sun.set(0,room.boss?10.92:9.61,-room.rz-9.74)
+      if(room.maze){
+        this.sky.biome(0)
+        this.scene.fog.color.set(0x303966);this.scene.fog.density=.018
+        this.sun.set(0,13.6,-37)
+        this.light.color.set(0xc6dbff);this.rim.color.set(0x72beff)
+        this.fill.color.set(0xaebfea);this.fill.groundColor.set(0x634a73)
+      }
     }
   }
   size(w,h,quality){

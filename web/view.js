@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {createActor} from './actors.js'
+import {buildMaze} from './world-maze.js'
+import {blocked,segment} from './maze.js'
 import {buildWorld} from './world.js'
 import {Atmosphere} from './atmosphere.js'
 import {Effects} from './effects.js'
@@ -51,11 +53,11 @@ export class GameView{
     this.clear()
     this.room=room;this.look=look
     this.fx.clear(room)
-    this.world=buildWorld(room,{quality:this.options.quality})
+    this.world=(room.maze?buildMaze:buildWorld)(room,{quality:this.options.quality})
     this.scene.add(this.world.root);this.atmo.biome(room)
     this.props=new Relics3D(this.scene,room)
     this.yaw=0;this.pitch=0;this.lock=0;this.free=0;this.life=0;this.pain=0;this.shake=0
-    this.eye={x:0,z:room.startZ};this.camDist=5
+    this.eye=room.checkpoint?{...room.checkpoint}:{x:0,z:room.startZ};this.camDist=5
   }
   clear(){
     this.world?.dispose();this.props?.dispose()
@@ -108,7 +110,7 @@ export class GameView{
   }
   target(d,cycle=false){
     const {x,z}=this.direction(),b=d.hero
-    const list=d.foes.filter(f=>f.hp>0&&f.kind!=='urn')
+    const list=d.foes.filter(f=>f.hp>0&&f.kind!=='urn'&&!blocked(this.room,b,f))
     const score=f=>distance(f,b)*.5-((f.x-b.x)*x+(f.z-b.z)*z)*2.1/Math.max(1,distance(f,b))
     list.sort((a,b)=>score(a)-score(b))
     let i=list.findIndex(f=>f.id===this.lock)
@@ -129,9 +131,10 @@ export class GameView{
       locked=d.foes[this.lock-1]
     }
     const fighting=['light','heavy','charge','parry','leap','guard'].includes(b.action)
+    if(locked&&blocked(r,b,locked)){locked=null;this.lock=0}
     let closest=null,best=1e6
     for(const f of d.foes){
-      if(f.hp<=0||f.kind==='urn')continue
+      if(f.hp<=0||f.kind==='urn'||blocked(r,b,f))continue
       const dist=distance(f,b)
       if(dist<best){best=dist;closest=f}
     }
@@ -166,12 +169,30 @@ export class GameView{
     if(dx<-.001)dist=Math.min(dist,(x-r.rx+.29)/dx)
     if(dz>.001)dist=Math.min(dist,(z+r.rz-.39)/dz)
     if(dz<-.001)dist=Math.min(dist,(z-r.rz-1.12)/dz)
-    const min=Math.max(.94,dist)
+    if(r.maze){
+      const origin={x:b.x,z:b.z},desired={x:x-dx*dist,z:z-dz*dist}
+      let factor=1
+      for(const w of r.walls)factor=Math.min(factor,segment(origin,desired,w,.39))
+      if(factor<1){
+        x=b.x+(x-b.x)*factor;z=b.z+(z-b.z)*factor
+        dist*=factor
+      }
+      if(dz<-.001)dist=Math.min(dist,(z-r.rz+.26)/dz)
+    }
+    const min=Math.max(r.maze?.24:.94,dist)
     this.camDist=Math.min(min,this.camDist+(min-this.camDist)*smooth(9,dt))
     dist=this.camDist
     const tight=1-dist/wantDist
     const height=3.04+combat*1.44+this.pitch*3.15+this.zoom*.4+Math.max(0,b.y)*.23
     const pitch=Math.atan2(height-1.01,dist+.32)-.176+this.pitch*.47+combat*.072+tight*.14
+    if(r.maze){
+      // Clip the final shoulder offset as well as the main camera boom.
+      const pos={x:x-dx*dist,z:z-dz*dist}
+      let frac=1
+      for(const w of r.walls)frac=Math.min(frac,segment(b,pos,w,.39))
+      x=clamp(b.x+(pos.x-b.x)*frac,.4-r.rx,r.rx-.4)+dx*dist
+      z=clamp(b.z+(pos.z-b.z)*frac,.4-r.rz,r.rz-.4)+dz*dist
+    }
     const kick=this.shake*this.options.shake
     camera.position.set(x-dx*dist+kick*(Math.random()-.5),height+kick*(Math.random()-.5),z-dz*dist)
     camera.rotation.set(-pitch,-this.yaw,kick*(Math.random()-.5)*.12,'YXZ')
@@ -214,7 +235,7 @@ export class GameView{
     else if(this.actors.has(99))this.drop(99)
     this.world.update(t,dt,this.camera,d.hero)
     this.fx.update(d,dt,this.lock)
-    this.props.update(d,t,stage,this.fx)
+    this.props.update(d,t,stage,this.fx,this.camera.position)
     this.atmo.draw(this.camera,d,t,this.pain,dt)
   }
   dispose(){

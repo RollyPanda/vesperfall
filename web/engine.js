@@ -20,6 +20,10 @@ export class Engine {
     this.wasm.reset(room.seed,room.rx,room.rz,room.startZ,room.pace||1)
     this.equip(stats,hp,energy,flasks)
     for(const o of room.pillars)this.wasm.pillar(o.x,o.z,o.r)
+    if(room.walls?.length){
+      for(const w of room.walls)this.wasm.wall(w.x,w.z,w.hx,w.hz)
+      this.wasm.control(5,0,0)
+    }
     for(const spawn of room.spawns)this.spawn(spawn)
     this.wasm.control(2,room.delay??0.6,0)
     return this.read()

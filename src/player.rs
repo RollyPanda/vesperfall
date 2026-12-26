@@ -323,7 +323,10 @@ impl Sim {
                 .unwrap_or(5.8)
                 .clamp(0., 7.9);
             self.hero.leap_start = b.p;
-            self.hero.leap_end = self.confine(b.p + d * gap, HERO_RADIUS);
+            self.hero.leap_end = self.confine(
+                self.maze.landing(b.p, b.p + d * gap, HERO_RADIUS),
+                HERO_RADIUS,
+            );
             self.hero.b.dir = d;
             self.hero.b.vel = V::ZERO;
             self.hero.b.play(Act::Leap, 0.79, 0);
@@ -640,7 +643,7 @@ impl Sim {
                 h.p = self.confine(p - dir * (1.45 + self.foes[i].radius), 0.22);
                 h.dir = (p - h.p).norm();
             } else {
-                h.p = self.hero.b.p + self.hero.b.dir.side() * 1.5;
+                h.p = self.confine(self.hero.b.p + self.hero.b.dir.side() * 1.5, 0.22);
                 h.dir = self.hero.b.dir;
             }
             g.b.play(

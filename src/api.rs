@@ -43,6 +43,15 @@ pub extern "C" fn pillar(x: f32, z: f32, r: f32) {
     game(|g| g.objects.push(Obstacle { p: v(x, z), r }));
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn wall(x: f32, z: f32, hx: f32, hz: f32) {
+    game(|g| {
+        g.maze.walls.push(crate::maze::Wall {
+            p: v(x, z),
+            half: v(hx, hz),
+        })
+    });
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn spawn(kind: usize, x: f32, z: f32, hp: f32, power: f32, elite: u32) -> usize {
     game(|g| g.spawn(kind, v(x, z), hp, power, elite != 0))
 }
@@ -75,6 +84,7 @@ pub extern "C" fn control(id: u32, a: f32, b: f32) {
             g.focus(b);
         }
         2 => g.start_lock = a,
+        5 => g.maze.route(),
         3 => {
             g.shots.clear();
             g.zones.clear();

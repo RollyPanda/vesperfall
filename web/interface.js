@@ -1,3 +1,4 @@
+import {embark,leaveMaze} from './expedition.js'
 import {HUD} from './hud.js'
 import {panels} from './panels.js'
 import {arsenalEvent} from './arsenal.js'
@@ -95,6 +96,8 @@ export class Interface {
       case 'relic':if(g.pickRelic(id))this.refresh();break
       case 'trade':if(g.trade(id))this.refresh();break
       case 'accept':g.finish();break
+      case 'delve':embark(g);break
+      case 'retreat':this.confirm('Return to the gates?','You keep the silver you found. The maze will close for this chamber.',()=>leaveMaze(g));break
       case 'gate':g.nextRoom(+id);break
       case 'oath':p.oaths=p.oaths.includes(id)?p.oaths.filter(x=>x!==id):[...p.oaths,id];this.refresh();break
       case 'launch':case 'daily':g.newRun({oaths:p.oaths,daily:a==='daily'});break

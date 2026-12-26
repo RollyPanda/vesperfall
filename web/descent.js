@@ -251,6 +251,7 @@ export const MEDALS=[
   ['oath','Black Laurels','Win under two or more oaths.','crown',s=>s.book.oathWin>=2],
   ['abyss','And Still I Fall','Reach chamber 20 in Endless.','comet',s=>s.book.depth>=20],
   ['fast','Before Daybreak','Finish twelve chambers in ten minutes.','boot',s=>s.book.fastest>0&&s.book.fastest<600],
+  ['deep','Keeper of the Ways','Restore all three seals and escape the Hollow Ways.','portal',s=>s.book.labyrinths>0],
   ['lore','No Stone Unturned','Find every relic.','tree',s=>s.book.relics.length===RELICS.length],
 ]
 export function medals(save){
@@ -279,7 +280,7 @@ export function syncHealth(save,beforeMax){
     save.run.hp=Math.max(1,Math.min(max,save.run.hp+max-beforeMax))
   }
 }
-function rollRelics(run){
+export function rollRelics(run){
   const rand=random(hash(run.seed,run.depth,'relic',run.type))
   return shuffled(rand,RELICS.filter(r=>!run.relics.includes(r.id))).slice(0,3).map(r=>r.id)
 }
@@ -321,7 +322,7 @@ export function pickRelic(save,id){
   const r=save.run,p=r?.pending
   if(!p||!p.offered.includes(id)||r.relics.includes(id))return false
   const price=p.picked.length?Math.ceil(sheet(save).hp*0.2):0
-  if(price&&(r.type!=='shrine'||p.picked.length>=2||r.hp<=price))return false
+  if(price&&(p.excursion||r.type!=='shrine'||p.picked.length>=2||r.hp<=price))return false
   const before=sheet(save).hp
   r.relics.push(id)
   if(!save.book.relics.includes(id))save.book.relics.push(id)
@@ -338,7 +339,7 @@ export const TRADES=[
 ]
 export function trade(save,id){
   const r=save.run,p=r?.pending,a=save.armory
-  if(!p||r.type!=='trader'||p.traded)return false
+  if(!p||p.excursion||r.type!=='trader'||p.traded)return false
   const deal=TRADES.find(t=>t[0]===id)
   if(!deal||a.silver<deal[2])return false
   a.silver-=deal[2];p.traded=true
@@ -358,6 +359,8 @@ export function finishReward(save){
 export function advance(save,choice){
   const r=save.run
   if(!r?.claimed||r.pending||![0,1].includes(choice))return false
+  if(r.excursion?.status==='inside')return false
+  delete r.excursion
   r.route.push(r.type);r.depth++
   r.type=routes(r.seed,r.depth)[choice]
   r.claimed=false

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {cellCenter} from './maze.js'
 import {ROUTES} from './descent.js'
 
 const gold=0xc89a50,bright=0xffde82,slate=0x242f47,silver=0xa4b3cf,dark=0x10192d,red=0x781331
@@ -95,13 +96,17 @@ function portal(c){
       void main(){
         vec2 p=coord*2.-1.;
         float h=length(vec2(p.x*1.01,max(0.,p.y-.04)*1.07));
-        float drip=sin(32.*p.x+sin(p.y*5.-time*1.4)*.65);
+        float offset=.08*sin(p.y*4.-time*1.4)+.032*sin(9.*p.y+time*.8+7.*p.x);
+        float drip=sin(32.*(p.x+offset)+p.y*1.3);
+        float veil=pow(.5+.5*sin(24.*(p.x-offset)+2.*drip-time*.8),4.);
+        float thread=pow(.5+.5*sin(105.*h-3.*p.y+drip+time*1.2),16.);
         float pulse=1.1+.22*sin(4.*p.y-time*2.+drip*.4);
         float rim=pow(max(0.,h),5.);
         float flick=sin(p.y*5.-time+sin(p.x*4.+time*.74)*2.);
-        float power=(1.-smoothstep(.89,1.,h))*(.19+.11*flick+.11*drip+1.23*rim)*pulse;
+        float power=(1.-smoothstep(.89,1.,h))*(.105+.039*flick+.033*drip+.13*veil+
+          .079*thread+1.08*rim)*pulse;
         power+=pow(max(0.,1.-abs(p.y+1.)),4.)*.91;
-        gl_FragColor=vec4(tint*2.,power);
+        gl_FragColor=vec4(mix(tint*1.56,vec3(2.),rim*.35),max(0.,power));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -119,6 +124,10 @@ export class Relics3D{
   constructor(parent,room){
     this.root=new T.Group();parent.add(this.root)
     this.room=room;this.foes=new Map();this.specials=[];this.portals=[]
+    if(room.maze){
+      this.arch=portal(0x5fffee)
+      this.arch.position.z=-24.25;this.root.add(this.arch)
+    }
     for(const gate of room.gates){
       const m=portal(ROUTES[gate.type].color)
       m.position.x=gate.x;m.position.z=gate.z-.32;m.visible=false
@@ -130,7 +139,7 @@ export class Relics3D{
     m.position.set(pos.x,0,pos.z);this.root.add(m);this.specials.push(m)
     return m
   }
-  update(d,t,stage,effects){
+  update(d,t,stage,effects,eye){
     for(const f of d.foes){
       if(f.kind!=='urn'&&f.kind!=='beacon')continue
       let m=this.foes.get(f.id)
@@ -148,20 +157,39 @@ export class Relics3D{
       this.current=stage.name
       for(const m of this.specials)disposeObject(m)
       this.specials.length=0
+      if(this.room.maze){
+        this.room.seals.forEach((id,i)=>this.place('tone',cellCenter(id),tones[i]))
+        this.place('chest',cellCenter(this.room.secret),0xffbd36)
+      }
       if(stage.name==='puzzle')this.room.tones.forEach((p,i)=>this.place('tone',p,tones[i]))
       if(stage.name==='loot')this.place('chest',stage.loot,0xffc455)
       if(stage.name==='trader')this.place('smith',{x:0,z:1},0xffc455)
     }
     for(const [i,m] of this.specials.entries()){
       const {x,z}=m.position
-      const tone=stage.name==='puzzle'
-      const active=tone&&(stage.played||[]).includes(i)
+      const tone=stage.name==='puzzle'||this.room.maze&&i<3
+      const active=this.room.maze?stage.excursion.seals.includes(i):tone&&(stage.played||[]).includes(i)
+      if(this.room.maze&&i===3&&stage.excursion.cache){m.visible=false;continue}
+      // A shrine can sit between the camera and a moving fighter. Sink it
+      // into the dais in that case, leaving its luminous floor rune visible.
+      if(tone&&eye){
+        const h=d.hero,dx=eye.x-h.x,dz=eye.z-h.z
+        const u=Math.max(0,Math.min(1,((x-h.x)*dx+(z-h.z)*dz)/(dx*dx+dz*dz+.001)))
+        const clearance=Math.hypot(x-h.x-dx*u,z-h.z-dz*u)
+        const a=T.MathUtils.smoothstep(clearance,1,2.35)
+        m.position.y=-2.53*(1-a)
+      }
       const c=tone?tones[i]:0xffcc55
       effects.stamp(x,z,1.38,c,3,active?1.4:.64)
       if(!tone)m.rotation.y=Math.atan2(d.hero.x-x,d.hero.z-z)
       if(tone&&m.children[1])m.children[1].material.color.setScalar(active?3.3:1.)
       const a=t*2+i
-      effects.sparks.add(x+Math.sin(a)*.83,1,z+Math.cos(a)*.83,c,.2,.93,0,1.4,0)
+      if(m.position.y>-.5)effects.sparks.add(x+Math.sin(a)*.83,1,z+Math.cos(a)*.83,c,.2,.93,0,1.4,0)
+    }
+    if(this.arch){
+      this.arch.visible=stage.excursion.seals.length===3
+      this.arch.material.uniforms.time.value=t
+      effects.stamp(0,-22.5,1.75,this.arch.visible?0x6cfff4:0xc39bff,3,.92)
     }
     for(const [i,m] of this.portals.entries()){
       m.visible=stage.name==='gates'

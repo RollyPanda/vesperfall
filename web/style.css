@@ -210,3 +210,12 @@ body[data-page=loading] #ui{background:#050d17eb}
  .start{min-height:44px}.home-foot{bottom:2vh;inset-inline:2vw}.home-foot span{display:none}
  .panel{max-height:96vh}.panel header{padding-block:.62rem}.panel header .label{display:none}
 }
+
+.side-route{display:flex;width:100%;margin:1.1rem 0;padding:.9rem 1.1rem;background:linear-gradient(110deg,#37556666,#121d2e);color:#9df2df;gap:1.05rem;border:1px solid #7adde085;border-radius:3px;text-align:left}
+.side-route span{flex:1}.side-route b,.side-route small{display:block}.side-route small{margin-top:.26rem}
+.side-route:hover{border-color:var(--bright);background-color:#274b53}
+.maze-layout{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:1.7rem}
+.maze-plan{background:#101e2b;display:block;width:100%;max-height:59vh}
+.maze-layout section{display:grid;gap:1rem}
+.maze-legend p{color:var(--ice);font-size:.89rem}
+@media(max-width:660px){.maze-layout{grid-template-columns:1fr}.maze-plan{max-height:37vh}}
