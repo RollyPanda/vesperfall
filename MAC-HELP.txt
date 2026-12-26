@@ -1,0 +1,29 @@
+Vesperfall on Mac
+
+Double-click the ZIP in Finder to unpack it. In the extracted folder,
+double-click Vesperfall.html to play offline. To use Google Chrome, press
+Command+O in Chrome and choose Vesperfall.html. Finder Quick Look only
+previews the file. Use a regular browser window so your progress can persist.
+
+Keeping your progress
+
+Vesperfall saves a checkpoint in every room and keeps progress between
+clears. It alternates between two copies in your browser's localStorage
+so the previous checkpoint survives a failed save. Clearing browser data
+or closing a private window can erase both copies.
+
+Use the same browser profile, file location and launch method each time.
+Browser security keeps the file and the local server in separate storage.
+Before moving the file, switching methods or clearing browser data, choose
+Options > Saves > Export save. Keep the downloaded JSON file and load it with
+Options > Saves > Import save in the new game.
+
+Optional local server
+
+If your browser limits storage for local files, double-click Start.command.
+It opens Chrome or your default browser. Leave Terminal open while playing.
+If no tab opens, visit http://127.0.0.1:8137/ once Terminal says the game
+is running. Press Control+C in Terminal to stop it before starting again.
+
+The server shares only the game page on this Mac. If macOS blocks the
+launcher, open Vesperfall.html in Chrome and leave security settings intact.

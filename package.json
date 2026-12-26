@@ -1,0 +1,15 @@
+{
+  "name": "vesperfall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A local-first action roguelite with a Rust/WebAssembly combat engine.",
+  "scripts": {
+    "build": "cargo build --release --target wasm32-unknown-unknown && node tools/build.mjs",
+    "bundle": "node tools/build.mjs",
+    "test": "cargo test && node --test tests/*.test.mjs",
+    "play": "node tools/play.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.12", "playwright-core": "1.56.1" }
+}

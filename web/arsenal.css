@@ -1,0 +1,119 @@
+#ui .armory-panel{width:min(96vw,1320px);--pad:clamp(18px,2.22vw,37px)}
+.armory-panel .panel-inner{padding-top:.4rem}
+.equip-header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;margin-bottom:1.26rem;flex-wrap:wrap}
+.equip-header .tabs{flex:1}
+.equip-header .row{padding-inline:.3rem;gap:.54rem}
+.equip-header strong{font-size:.92rem}
+.wallet{display:flex;gap:.38rem;align-items:center;margin-right:.8rem;font-weight:600}
+.wallet .art{width:1.85rem}
+.arsenal-grid,.character-grid,.talent-grid{display:grid;gap:clamp(12px,1.4vw,26px);grid-template-columns:1fr 1.17fr 1.72fr}
+.arsenal-grid>*{min-width:0}
+.loadout,.kit-list{display:flex;flex-direction:column;gap:.56rem}
+.kit-list .row,.loadout h4{min-height:1.45rem}
+.kit-scroll{display:flex;flex-direction:column;gap:.48rem;max-height:47vh;overflow:auto}
+.slot,.inventory-item,.rune,.dyes button{
+ text-align:left;justify-content:flex-start;gap:.82rem;
+ padding:.62rem .72rem;background:linear-gradient(100deg,#2c405350,#0c1722);border-radius:3px;
+ border:1px solid #8293a333;min-height:clamp(60px,8.9vh,86px);flex-shrink:0
+}
+.slot,.inventory-item{border-left:2px solid color-mix(in srgb,var(--rarity),transparent 58%)}
+.slot .art,.inventory-item .art,.rune .art{width:clamp(35px,3.4vw,61px);mix-blend-mode:screen}
+.slot>span,.inventory-item>span,.rune>span{min-width:0;flex:1}
+.inventory-item strong,.slot strong,.rune b{display:block;color:var(--rarity);font-size:.96rem;line-height:1.23;overflow-wrap:anywhere}
+.slot small{display:block;text-transform:uppercase;font-size:.68rem;letter-spacing:.14em;margin-bottom:.2rem}
+.slot>b,.inventory-item>.glyph,.rune>em{color:var(--gold);font-size:.88rem}
+.inventory-item small,.rune small{display:block;font-size:.8rem;font-weight:400;margin-top:.13rem}
+.inventory-item small span{filter:saturate(.56);opacity:.87}
+.arsenal-grid .selected,.arsenal-grid :is(.inventory-item,.slot,.rune):enabled:hover,.dyes button.selected,.dyes button:enabled:hover{
+ border-color:#daba7d;background:linear-gradient(105deg,#6447248c,#24252b);box-shadow:inset 0 0 20px #fed4840c
+}
+.kit-list .btn{margin-top:auto}
+.detail,.talent-info,.character-grid>section{padding:clamp(16px,1.55vw,27px);border:1px solid #e5be763b;border-radius:4px;background:linear-gradient(125deg,#28324660,#0d192450)}
+.detail{display:flex;flex-direction:column;justify-content:flex-start;gap:.88rem}
+.detail p{font-size:.93rem}
+.detail p:empty{display:none}
+.item-show,.weapon-art{display:flex;align-items:center;gap:1rem}
+.item-show{padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.item-show h3{color:var(--rarity);margin:.31rem 0 .26rem}
+.item-show .art{width:clamp(62px,5.8vw,92px);filter:drop-shadow(0 0 14px #7ad4ff39)}
+.weapon-art{font-size:.86rem;line-height:1.45;color:#b6c7d8}
+.weapon-art b,.weapon-art>.glyph{color:var(--ice)}
+.weapon-art b{display:block}
+.rarity{color:var(--rarity)}
+.changes{display:flex;gap:.52rem;flex-wrap:wrap;font-size:.84rem}
+.forge-box{border-top:1px solid var(--line);padding-top:1rem;margin-top:auto;display:flex;flex-direction:column;gap:.68rem}
+.forge-box .row{flex-wrap:wrap}
+.forge-box .art{width:2.5rem}
+.forge-box h4{margin-bottom:.15rem}
+.pips{display:flex;gap:3px}
+.pips i{height:5px;background:#314254;flex:1;transform:skewX(-22deg)}
+.pips .lit{background:var(--gold);box-shadow:0 0 7px #fbd26d55}
+p.read-only{color:#ffcc88;font-size:.92rem}
+.rune-layout{grid-template-columns:1fr 2.8fr}
+.rune-board{display:flex;flex-direction:column;gap:.95rem}
+.rune-board p{font-size:.94rem}
+.rune-layout .runes{gap:.53rem}
+.rune{min-height:4.28rem}
+.rune>i{filter:hue-rotate(var(--h));mix-blend-mode:screen}
+.rune .art{width:2.72rem}
+.talent-grid{grid-template-columns:minmax(0,2.5fr) minmax(224px,1fr)}
+.grove{display:grid;grid-template-columns:repeat(3,1fr);min-width:0}
+.branch{min-width:0;text-align:center;color:var(--path);padding:.9rem .21rem .42rem;border:1px solid #93a1a61e;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--path) 13%,transparent),transparent 70%),#060f19aa}
+.branch+.branch{border-left:0}
+.branch h3,.talent-info .eyebrow{color:var(--path)}
+.boughs{height:clamp(354px,53vh,598px);display:grid;grid-template:repeat(4,minmax(0,1fr))/repeat(2,1fr);position:relative}
+.connectors{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.talent{position:relative;flex-direction:column;justify-content:center;align-items:center;gap:.6rem;padding:.3rem 0 0;min-width:0;color:#73849a}
+.talent>span{height:clamp(37px,5.5vh,55px);aspect-ratio:1;display:grid;place-items:center;position:relative;isolation:isolate}
+.talent>span:before,.talent>span:after{content:'';position:absolute;inset:9%;border:1px solid currentColor;transform:rotate(45deg);background:#0d1a28;z-index:-1;border-radius:2px}
+.talent>span:after{inset:1%;background:none;opacity:.39}
+.talent b{font-size:clamp(11px,.85vw,15px);font-weight:600;white-space:nowrap;max-width:100%;text-shadow:0 2px 3px #07121a;background:#0c1620eb;color:#a3b3c6;line-height:1.25;padding:0 3px}
+.talent.available,.talent.learned,.talent:hover,.talent.selected{color:var(--path)}
+.talent.learned b,.talent.available b,.talent.selected b{color:var(--bright)}
+.talent.learned>span:before{background:color-mix(in srgb,var(--path) 43%,#091423);box-shadow:0 0 16px color-mix(in srgb,var(--path) 37%,transparent)}
+.talent.selected>span:after,.talent:hover>span:after{opacity:1;border:2px solid var(--bright);box-shadow:0 0 12px #ffefc050}
+.talent:last-child>span:before{border:2px double currentColor}
+.talent-info{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:.75rem}
+.talent-info .big-value{margin-top:-.68rem;font-size:2.5rem}
+.node-title{width:100%;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--path)}
+.node-title h3{margin-top:.6rem}
+.talent-info p{font-size:.94rem;line-height:1.48}
+.talent-info .dim{font-size:.8rem;margin-top:.8rem}
+.talent-info .btn{width:100%}
+.character-grid{grid-template-columns:1.14fr 1fr}
+.character-grid h4{margin-bottom:.43rem}
+.character-grid .dim{margin-bottom:.7rem}
+.sheet{display:grid;grid-template-columns:1fr 1fr;gap:0 1.5rem}
+.sheet>div{display:flex;justify-content:space-between;gap:.4rem;align-items:center;min-height:2.6rem;font-size:.88rem;border-bottom:1px solid #8a9eaf21}
+.sheet span:first-letter{text-transform:uppercase}
+.sheet b{color:var(--ice);font-weight:600}
+.mastery{display:flex;gap:.8rem;align-items:center;margin:.8rem 0}
+.mastery .art{width:3rem}
+.mastery>div{flex:1}
+.mastery+h4{margin-top:1.5rem}
+.meter{height:.36rem;background:#324252;margin-top:.5rem}
+.meter>i{display:block;height:100%;background:var(--gold)}
+.dyes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.57rem;margin:.76rem 0}
+.dyes button{flex-wrap:wrap;min-height:2.6rem;padding:.55rem;gap:.46rem;font-size:.88rem}
+.dyes button i{width:.93rem;height:.93rem;background:var(--swatch);border:1px solid #fff6;transform:rotate(45deg);margin:0 .3rem}
+@media(max-width:1060px){
+ .arsenal-grid:not(.rune-layout){grid-template-columns:1fr 1.06fr 1.65fr}
+ .inventory-item,.slot{gap:.5rem;padding:.42rem}
+ .inventory-item strong,.slot strong{font-size:.88rem}
+ .dyes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .equip-header .tabs{flex:auto}
+}
+@media(max-width:850px){
+ .arsenal-grid:not(.rune-layout){grid-template-columns:1fr 1.25fr}
+ .arsenal-grid .detail{grid-column:1/-1}
+ .talent-grid,.character-grid{grid-template-columns:1fr}
+ .talent-info{display:grid;grid-template-columns:repeat(2,1fr)}
+ .node-title{border:0;padding:0}
+ .rune-layout .runes{grid-template-columns:1fr}
+}
+@media(max-width:550px){
+ .grove{grid-template-columns:1fr}.arsenal-grid:not(.rune-layout),.rune-layout{display:block}
+ .kit-list,.arsenal-grid .detail{margin:1rem 0}
+ .sheet{grid-template-columns:1fr}
+}

@@ -1,0 +1,104 @@
+import {validArmory,RUNES} from './armory.js'
+import {DYES,MEDALS,ENEMIES,ROUTES,OATHS,RELICS,hash,newSave,routes} from './descent.js'
+
+const PREFIX='vesperfall.v1.'
+const SLOTS=[PREFIX+'dawn',PREFIX+'dusk']
+const ok=(n,low=0,high=Number.MAX_SAFE_INTEGER)=>Number.isFinite(n)&&n>=low&&n<=high
+const ints=(n,low,high)=>Number.isInteger(n)&&ok(n,low,high)
+const known=(a,set)=>Array.isArray(a)&&a.length<=set.length&&new Set(a).size===a.length&&a.every(v=>set.includes(v))
+const bool=v=>typeof v==='boolean'
+const allowedOaths=OATHS.map(o=>o.id),loot=RELICS.map(r=>r.id)
+const mode=x=>['normal','nightmare','story'].includes(x)
+function validSummary(s){
+  return s===null||(s&&ints(s.seed,1,0xffffffff)&&ints(s.depth,1)&&['fallen','retired','victory'].includes(s.result)&&
+    known(s.oaths,allowedOaths)&&['rooms','kills','parries','time','silver','secrets'].every(k=>ok(s[k])))
+}
+export function validSave(s){
+  try{
+    if(s.version!==1||!validArmory(s.armory))return false
+    const {book:b,settings:o,run:r}=s
+    if(!ok(o.music,0,1)||!ok(o.sound,0,1)||!ints(o.quality,0,2)||!ints(o.dye,0,DYES.length-1)
+      ||!ok(o.shake,0,1)||!ok(o.fov,50,85)||!ok(o.sensitivity,0.1,4)||!mode(o.mode)
+      ||!['muted','assist','numbers','tips','motion','invert'].every(k=>bool(o[k])))return false
+    if(!['runs','wins','depth','parries','evades','crit','best','rooms','echo','secrets','oathWin','totalTime','fastest'].every(k=>ok(b[k]))
+      ||!Array.isArray(b.mastery)||b.mastery.length!==3||!b.mastery.every(n=>ints(n))
+      ||typeof b.kills!=='object'||Array.isArray(b.kills)||!Object.entries(b.kills).every(([k,v])=>Object.hasOwn(ENEMIES,k)&&ints(v))
+      ||!known(b.medals,MEDALS.map(m=>m[0]))||!known(b.relics,loot)||!validSummary(b.lastRun))return false
+    if(r===null)return true
+    if(!ints(r.seed,1,0xffffffff)||!ints(r.depth,1,100000)||!known(r.oaths,allowedOaths)||!mode(r.mode)
+      ||!known(r.relics,loot)||!bool(r.daily)||!bool(r.claimed)||!bool(r.won)||!ok(r.hp,1,1000)
+      ||!ok(r.energy,0,100)||!ints(r.flasks,0,5)||!['kills','parries','time','silver','rooms','secrets'].every(k=>ok(r[k]))
+      ||!Array.isArray(r.route)||r.route.length!==r.depth-1||!r.route.every(k=>Object.hasOwn(ROUTES,k))
+      ||!routes(r.seed,r.depth).includes(r.type))return false
+    const p=r.pending
+    if(p!==null&&(!r.claimed||!known(p.offered,loot)||!known(p.picked,p.offered)||!p.picked.every(id=>r.relics.includes(id))
+      ||!bool(p.secret)||!bool(p.traded)||!Array.isArray(p.runes)||!p.runes.every(id=>RUNES.some(r=>r.id===id))
+      ||!Array.isArray(p.items)||!p.items.every(id=>ints(id))||
+      !['xp','silver','levels','healed','salvage'].every(k=>ok(p[k]))))return false
+    return true
+  }catch{return false}
+}
+export function encode(save,sequence=0){
+  const data=JSON.stringify(save)
+  return JSON.stringify({game:'Vesperfall',sequence,data,checksum:hash(sequence,data)})
+}
+export function decode(text){
+  if(typeof text!=='string'||text.length>2000000)return null
+  try{
+    const {game,data,checksum,sequence}=JSON.parse(text)
+    if(game!=='Vesperfall'||!ints(sequence)||hash(sequence,data)!==checksum)return null
+    const save=JSON.parse(data)
+    return validSave(save)?{save,sequence}:null
+  }catch{return null}
+}
+// Alternate slots. A failed write leaves the last complete snapshot intact.
+// Reads prefer the highest verified revision, regardless of which slot it is in.
+export class Vault{
+  constructor(storage){
+    this.seq=0;this.slot=1;this.warning='';this.blocked=false
+    try{this.storage=storage??window.localStorage}catch{this.storage=null}
+  }
+  read(){
+    let found=0,best=null
+    try{
+      SLOTS.forEach((key,index)=>{
+        const source=this.storage.getItem(key)
+        if(!source)return
+        found++
+        const file=decode(source)
+        if(file&&file.sequence>this.seq){best=file;this.seq=file.sequence;this.slot=index}
+        if(!file)this.warning='The last save was damaged. Loaded the previous checkpoint.'
+      })
+    }catch{this.warning='Browser storage is unavailable. Export your save before closing.'}
+    if(!best&&found){this.blocked=true;this.warning='Could not verify either save. Import a backup or export this session manually.'}
+    return best?.save||newSave(crypto.getRandomValues(new Uint32Array(1))[0])
+  }
+  store(s){
+    if(this.blocked)return false
+    if(!validSave(s)){this.warning='Checkpoint could not be verified. Your previous save is safe.';return false}
+    try{
+      const next=1-this.slot,key=SLOTS[next],data=encode(s,this.seq+1)
+      this.storage.setItem(key,data)
+      if(this.storage.getItem(key)!==data)throw Error('Storage failed')
+      this.slot=next;this.seq++;this.warning=''
+      return true
+    }catch{
+      this.warning='Autosave unavailable. Export your save before closing.'
+      return false
+    }
+  }
+  take(text){
+    const file=decode(text)
+    if(!file)return null
+    this.blocked=false
+    this.store(file.save)
+    return file.save
+  }
+  download(s){
+    const url=URL.createObjectURL(new Blob([encode(s,this.seq)],{type:'application/json'}))
+    const link=document.createElement('a')
+    link.href=url;link.download='Vesperfall-level-'+s.armory.level+'-'+new Date().toISOString().slice(0,10)+'.json'
+    document.body.append(link);link.click();link.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
+}

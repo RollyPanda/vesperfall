@@ -1,0 +1,242 @@
+import {art,icon,kbd,insignia,label,num} from './glyphs.js'
+import {BIOMES,ENEMIES,WEAPON_ARTS,distance,ROUTES,routeName} from './descent.js'
+import {worldPalette} from './world.js'
+import {toneWords} from './props.js'
+import {points} from './armory.js'
+
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+const field=(id,name)=>`<div class="pool ${id}"><i id="${id}-fill"></i><span id="${id}-value"></span><b>${name}</b></div>`
+const action=(key,id,i,name)=>`<div class="ability ${id}" id="${id}"><div class="ability-face"><div>${i}</div><i></i><span></span></div>${kbd(key)}<small>${name}</small></div>`
+const setText=(el,t)=>{t=String(t);if(el.textContent!==t)el.textContent=t}
+const setHTML=(el,h)=>{if(el._html!==h){el.innerHTML=h;el._html=h}}
+function side(p,x,z){
+  const a=p.view.direction()
+  return (x-p.data.hero.x)*-a.z+(z-p.data.hero.z)*a.x
+}
+export class HUD{
+  constructor(g,root){
+    this.g=g;this.root=root;this.labels=new Map();this.pops=[]
+  }
+  setup(){
+    const g=this.g,r=g.room
+    if(!r)return
+    this.labels.clear();this.pops=[]
+    this.root.innerHTML=`<div class="hud-fade"></div>
+    <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.save.armory.level}</b></div>
+      <div class="meters">${field('blood','HP')+field('vigor','STA')+field('spirit','FOCUS')}</div></div>
+    <section class="chapter"><div><span>${r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
+      <h3>${BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
+    <div id="boss"></div><div id="world-labels"></div><div id="floats"></div><div id="prompt"></div>
+    <div id="arrival"></div><div id="chain"></div><div id="cue"></div>
+    <div class="bottom-left">
+      <div class="flask-cell">${art(7)}<span id="flasks"></span>${kbd('C')}</div>
+      <div><b>Vesper flask</b><small id="potion-heal"></small></div>
+    </div>
+    <div class="hotbar">
+      ${action('Space','dodge',icon('dodge',26),'Roll')}
+      ${action('E','leap',icon('leap',28),'Skyfall')}
+      ${action('R','skill',icon(WEAPON_ARTS[g.stats.weapon][2],28),WEAPON_ARTS[g.stats.weapon][0])}
+      ${action('Q','echo',icon('echo',27),'Echo')}
+    </div>
+    <div class="hotlinks">${kbd('M')} Map ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
+    <canvas class="radar" width="248" height="248"></canvas><div id="tutorial"></div>
+    <div class="reticle" hidden></div>`
+    this.el=Object.fromEntries([...this.root.querySelectorAll('[id]')].map(n=>[n.id,n]))
+    this.map=this.root.querySelector('.radar')
+    this.dot=this.root.querySelector('.reticle')
+    this.status()
+    this.heroTimer=0
+    this.paintBars(g.data)
+  }
+  status(){
+    if(!this.el||!this.g.room)return
+    this.stats=this.g.stats
+    const n=points(this.g.save.armory)
+    setText(this.el.unspent,n?'+'+n:'')
+    setText(this.el['potion-heal'],'Restores '+num(this.stats.flask)+' HP')
+    setText(this.el.lv,this.g.save.armory.level)
+  }
+  intro(text,sub){
+    if(!this.el)return
+    const a=this.el.arrival
+    a.innerHTML=`<div>${label(sub)}<h2>${text}</h2></div>`
+    a.classList.remove('animate')
+    void a.offsetWidth
+    a.classList.add('animate')
+  }
+  paintBars(d){
+    const s=this.stats,h=d.hero
+    const put=(name,value,max)=>{
+      this.el[name+'-fill'].style.transform='scaleX('+clamp(value/max,0,1)+')'
+      setText(this.el[name+'-value'],Math.ceil(value)+(name==='blood'?' / '+Math.ceil(max):''))
+    }
+    put('blood',h.hp,h.max);put('vigor',d.stamina,s.stamina);put('spirit',d.focus,100)
+    setText(this.el.flasks,d.flasks)
+    const ability=(id,v,total,t=null)=>{
+      const el=this.el[id]
+      el.classList.toggle('ready',v<=.001)
+      el.style.setProperty('--cool',clamp(v/total,0,1)*360+'deg')
+      setText(el.querySelector('span'),v>.001?(t??Math.ceil(v)):'')
+    }
+    ability('leap',d.leap,6.2);ability('skill',d.skill,[7.5,6.5,8][s.weapon])
+    ability('dodge',d.roll,.69,'');ability('echo',100-d.focus,100,Math.floor(d.focus)+'%')
+  }
+  radar(d,stage){
+    const ctx=this.map.getContext('2d'),a=this.g.view.direction(),b=d.hero,r=this.g.room
+    const {width:w}=this.map
+    ctx.clearRect(0,0,w,w);ctx.save();ctx.translate(w/2,w/2)
+    ctx.beginPath();ctx.arc(0,0,114,0,Math.PI*2);ctx.clip()
+    ctx.fillStyle='rgba(6,13,23,.64)';ctx.fillRect(-120,-120,240,240)
+    ctx.lineWidth=1.6;ctx.strokeStyle='rgba(190,224,236,.15)'
+    for(const radius of [50,98]){ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke()}
+    ctx.rotate(-this.g.view.yaw)
+    const k=6.95
+    ctx.translate(-b.x*k,-b.z*k);ctx.fillStyle='rgba(111,150,187,.13)'
+    ctx.fillRect(-r.rx*k,-r.rz*k,r.rx*k*2,r.rz*k*2)
+    ctx.strokeStyle='rgba(225,208,182,.56)';ctx.lineWidth=2
+    ctx.strokeRect(-r.rx*k,-r.rz*k,r.rx*k*2,r.rz*k*2)
+    function dot(p,size,color,mark=false){
+      const dist=distance(p,b)*k,s=Math.min(1,102/(dist||1))
+      const x=(b.x+(p.x-b.x)*s)*k,z=(b.z+(p.z-b.z)*s)*k
+      ctx.fillStyle=color;ctx.beginPath()
+      if(mark){ctx.moveTo(x,z-size);ctx.lineTo(x+size,z);ctx.lineTo(x,z+size);ctx.lineTo(x-size,z);ctx.closePath()}
+      else ctx.arc(x,z,size,0,2*Math.PI)
+      ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle='rgba(6,13,23,.9)';ctx.stroke()
+    }
+    for(const p of r.pillars)dot(p,p.r*k,'#77828e')
+    for(const f of d.foes)if(f.hp>0&&f.kind!=='urn')dot(f,f.boss?10:6,f.enemy?'#ff8677':'#df9bff',f.boss||f.elite)
+    if(stage.name==='gates')for(const gate of r.gates)dot(gate,9,ROUTES[gate.type].color,true)
+    if(stage.name==='loot')dot(stage.loot,9,'#ffdd72',true)
+    if(stage.name==='puzzle')for(const p of r.tones)dot(p,7,'#8dfaea',true)
+    ctx.restore();ctx.save();ctx.translate(124,124)
+    ctx.strokeStyle='#d3c29b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,115,0,Math.PI*2);ctx.stroke()
+    ctx.fillStyle='#b5fff4';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,9);ctx.lineTo(0,5);ctx.lineTo(-10,9);ctx.fill()
+    ctx.fillStyle='#fff5dc';ctx.font='bold 21px sans-serif';ctx.textAlign='center'
+    ctx.fillText('N',-a.x*98,a.z*98+7);ctx.restore()
+  }
+  mark(id,pt,html,cls,active){
+    active.add(id)
+    let m=this.labels.get(id)
+    if(!m){m=document.createElement('div');this.el['world-labels'].append(m);this.labels.set(id,m)}
+    if(m.className!==cls)m.className=cls
+    m.style.left=pt.x.toFixed(1)+'px';m.style.top=pt.y.toFixed(1)+'px'
+    setHTML(m,html)
+  }
+  paintWorld(d,s){
+    const g=this.g,v=g.view,b=d.hero,r=g.room,seen=new Set()
+    let boss=null
+    for(const f of d.foes){
+      if(f.hp<=0||f.kind==='urn')continue
+      if(f.boss)boss=f
+      const wind=f.action==='windup'
+      const locked=v.lock===f.id
+      const ht=v.actors.get(f.id)?.height??2.45
+      const point=v.project(f.x,ht+.39+f.y,f.z)
+      const distanceToHero=distance(f,b)
+      if(point.behind||point.x<8||point.x>v.w-8||point.y<0){
+        if(wind&&distanceToHero<f.range+2){
+          const right=side(g,f.x,f.z)>0
+          this.mark(f.id,{x:right?v.w-48:48,y:v.h*.51},right?'▶':'◀','warning-arrow',seen)
+        }
+        continue
+      }
+      const hp=f.hp/f.max*100,armor=f.poise/f.maxPoise*100
+      const wide=['cleave','nova','rain','siphon'].includes(f.pattern)
+      const head=wind?`<b class="tele ${wide?'violet':''}">${icon(wide?'dodge':'blade',15)}${f.phase>.74?wide?'DODGE':'NOW':''}</b>`:
+        f.action==='stagger'?'<b class="down">STAGGER</b>':locked||f.elite||f.kind==='beacon'?`<b>${f.elite?'Elite ':''}${ENEMIES[f.kind][0].split(',')[0]}</b>`:''
+      const bars=!f.boss&&(f.hp<f.max||locked||f.elite||distanceToHero<8)
+      if(!bars&&!head&&!locked)continue
+      this.mark(f.id,point,head+(bars?`<div class="foe-meter"><i style="width:${hp}%"></i><u style="width:${armor}%"></u></div>`:'')+
+        (locked?'<div class="focus-pin"></div>':''),'foe'+(f.elite?' elite':''),seen)
+    }
+    setHTML(this.el.boss,boss?`<h3>${ENEMIES[boss.kind][0]}</h3>
+      <div><i style="width:${boss.hp/boss.max*100}%"></i><u style="width:${boss.poise/boss.maxPoise*100}%"></u></div>
+      <span>${Math.ceil(boss.hp)} / ${Math.ceil(boss.max)}${boss.enraged?'  ·  ENRAGED':''}</span>`:'')
+    const tag=(p,i,t,c,y=2.7)=>{
+      const pt=v.project(p.x,y,p.z)
+      if(pt.behind||pt.y<40||pt.x<12||pt.x>v.w-12)return
+      this.mark(60+i,pt,`<span style="color:${c}">${t}</span>`,'sign',seen)
+    }
+    if(s.name==='gates')r.gates.forEach((p,i)=>tag(p,i,kbd(i+1)+' '+routeName(p.type,r.depth+1),ROUTES[p.type].color,4.25))
+    if(s.name==='loot')tag(s.loot,0,'Reliquary','#ffda86',1.91)
+    if(s.name==='trader')tag({x:0,z:1},0,'Wandering smith','#ffda86')
+    if(s.name==='puzzle')r.tones.forEach((p,i)=>tag(p,i,kbd(i+1)+' '+toneWords[i],['#ffc77b','#8dffed','#d8adff'][i],3.05))
+    for(const [id,m] of this.labels)if(!seen.has(id)){m.remove();this.labels.delete(id)}
+  }
+  paintPrompt(d,s){
+    const g=this.g,r=g.room,h=d.hero
+    const alive=d.foes.filter(f=>f.enemy&&f.hp>0).length
+    let prompt='',objective=r.route.label
+    if(s.name==='fight')objective+=r.boss?'':'  ·  '+alive+(r.waves.length?'   /   Wave '+(s.wave+1):' left')
+    if(s.name==='loot'){prompt=kbd('F')+' Open reliquary';objective='Collect your spoils'}
+    if(s.name==='trader'){prompt=kbd('F')+' Visit the smith';objective='A moment of rest'}
+    if(s.name==='gates'){
+      const i=r.gates.findIndex(p=>distance(p,h)<3.65)
+      prompt=kbd('F')+(i<0?' Choose your route':' Travel to '+routeName(r.gates[i].type,r.depth+1))
+      objective='Enter a gate'
+    }
+    if(s.name==='practice')prompt=kbd('F')+' Change opponent'
+    if(s.name==='puzzle'){
+      const ix=r.sequence[s.cue]
+      prompt=s.cue<3?'Remember the chimes  ·  '+(ix!=null?toneWords[ix]:'Listen'):
+        `Repeat the chimes  ${kbd('1')} ${kbd('2')} ${kbd('3')}  ·  ${s.played.length}/3   ${kbd('F')} Replay`
+    }
+    setHTML(this.el.prompt,prompt)
+    const hints=g.save.settings.tips
+    let text=''
+    if(!prompt&&s.ready)text=`${kbd('W A S D')} Move to begin ${kbd('J')} or click to strike ${kbd('H')} Controls`
+    else if(!prompt&&hints&&r.depth===1&&s.age<13)text=`${kbd('J')} Combo ${kbd('Shift')} Parry ${kbd('Space')} Roll ${kbd('Tab')} Lock on`
+    else if(!prompt&&hints&&r.type==='ward'&&s.age<6)text='Shatter the violet wardstone to remove enemy protection.'
+    else if(!prompt&&hints&&r.type==='meteor'&&s.age<5)text='Step outside the violet circles before they burst.'
+    else if(!prompt&&hints&&r.depth===2&&s.age<9)text=`${kbd('E')} Leap ${kbd('R')} Weapon art ${kbd('Q')} Echo at full focus`
+    setHTML(this.el.tutorial,text)
+    setText(this.el.objective,objective)
+    this.dot.hidden=!document.pointerLockElement
+    setHTML(this.el.chain,d.streak>2&&d.streakTime>0?`<b>${d.streak}</b><span>HIT CHAIN</span><i style="transform:scaleX(${d.streakTime/2.8})"></i>`:'')
+    const counter=d.counter>0?'Riposte ready':h.action==='charge'?(h.phase>=.95?'Fully charged':'Charging'):d.hero.hp<=d.hero.max*.22&&d.flasks?'C  ·  Heal':''
+    setText(this.el.cue,counter)
+  }
+  effects(d,dt){
+    const v=this.g.view
+    for(const e of d.events){
+      let style='',txt='',y=1.75
+      if(e.type==='damage'&&this.g.save.settings.numbers){
+        style=e.c?'crit':e.b===3?'spectral':''
+        txt=Math.round(e.a)
+      }else if(e.type==='heal'){style='heal';txt='+'+Math.round(e.a)}
+      else if(e.type==='parry'){style='parry';txt='Perfect parry'}
+      else if(e.type==='block'){style='block';txt='Guarded'}
+      else if(e.type==='evade'){style='spectral';txt='Evaded'}
+      else if(e.type==='hurt'){style='pain';txt='−'+Math.round(e.a)}
+      else if(e.type==='break'){style='pain';txt='Guard broken'}
+      else if(e.type==='rebound'){style='parry';txt='Riposte'}
+      else if(e.type==='endure'){style='parry';txt='Last vow'}
+      else if(e.type==='empty'){
+        const t=performance.now()
+        if(t-(this.warnTime||0)>1800){
+          this.warnTime=t
+          this.g.ui.notify(['Recover stamina','Fill your focus to call an Echo',d.flasks?'Health full':'No flasks remaining','Ability recharging'][e.a],1000)
+        }
+      }
+      if(txt&&this.pops.length<32){
+        const el=document.createElement('span')
+        el.textContent=txt;el.className=style;this.el.floats.append(el)
+        this.pops.push({el,x:e.x,z:e.z,y,dx:Math.random()*54-27,t:0})
+      }
+    }
+    this.pops=this.pops.filter(p=>{
+      p.t+=dt
+      if(p.t>.88){p.el.remove();return false}
+      const q=v.project(p.x,p.y+p.t*1.4,p.z)
+      p.el.style.left=q.x+p.dx+'px';p.el.style.top=q.y+'px'
+      p.el.style.opacity=q.behind?0:Math.min(1,(.88-p.t)*4)
+      return true
+    })
+  }
+  draw(d,s,dt){
+    this.paintBars(d)
+    if(s.dead){this.root.classList.add('dead');return}
+    this.paintWorld(d,s);this.paintPrompt(d,s)
+    this.radar(d,s);this.effects(d,dt)
+  }
+}

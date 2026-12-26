@@ -1,0 +1,9 @@
+node_modules
+/target
+/dist
+/.cache
+/.DS_Store
+**/.DS_Store
+*.tmp
+*.log
+/tests/output
