@@ -167,7 +167,9 @@ body[data-page=loading] #ui{background:#050d17eb}
 .entry p{font-size:.9rem;margin-top:.38rem}
 .entry:not(.earned) p{color:#a6b1c3}
 .result{text-align:center}
-.result header{justify-content:center}
+.result header{justify-content:center;position:relative}
+.result header .ico{position:absolute;right:var(--pad)}
+.result header:has(.ico)>div{padding-inline:2.6rem}
 .end-crest{color:var(--gold);width:105px;margin:0 auto}
 .end-row{margin-top:1.3rem;flex-wrap:wrap}
 .panel.reward{max-width:960px}
@@ -219,3 +221,14 @@ body[data-page=loading] #ui{background:#050d17eb}
 .maze-layout section{display:grid;gap:1rem}
 .maze-legend p{color:var(--ice);font-size:.89rem}
 @media(max-width:660px){.maze-layout{grid-template-columns:1fr}.maze-plan{max-height:37vh}}
+
+.challenge,.challenge .glyph,.menu-entry.challenge .glyph{color:#f2b5ff}
+.menu-entry.challenge:before,.btn.challenge{background:linear-gradient(90deg,transparent,#b459ff36,transparent);border-color:#dd95fa70}
+.reflection{display:flex;gap:1rem;align-items:center;padding:.2rem 0 1rem}
+.shade-sigil{color:#ecb9ff;filter:drop-shadow(0 0 11px #bf65ea96);padding:.5rem;margin:auto;display:grid;place-items:center}
+.reflection p,.reflection h3{margin:.36rem 0}
+.memory-line{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+.memory-line>div{flex:1;min-width:5.35rem;background:linear-gradient(#b64adc1f,#150e23);border:1px solid #d59aff42;display:grid;place-items:center;padding:.75rem .2rem;gap:.42rem;position:relative}
+.memory-line .glyph{color:#f2b5ff}.memory-line b{color:#f4e6f8;font-size:.81rem}
+.memory-line span{color:#d798e6;position:absolute;top:.25rem;left:.46rem;font-size:.69rem}
+@media(max-height:570px){.welcome:has(.challenge) .sigil{width:49px}.welcome:has(.challenge) .menu-entry{min-height:27px;padding:.27em}}

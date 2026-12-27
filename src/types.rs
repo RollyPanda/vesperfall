@@ -210,6 +210,7 @@ pub const REGENT: usize = 9;
 pub const URN: usize = 10;
 pub const DUMMY: usize = 11;
 pub const BEACON: usize = 12;
+pub const REVENANT: usize = 13;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -260,10 +261,10 @@ impl Foe {
         self.b.hp > 0.
     }
     pub fn boss(&self) -> bool {
-        (ABBOT..=REGENT).contains(&self.kind)
+        matches!(self.kind, ABBOT..=REGENT | REVENANT)
     }
     pub fn enemy(&self) -> bool {
-        self.kind < URN
+        self.kind < URN || self.kind == REVENANT
     }
 }
 

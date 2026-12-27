@@ -419,7 +419,7 @@ fn rain_targets_the_warning_location_even_after_the_player_moves() {
 
 #[test]
 fn each_boss_interrupts_its_attack_for_one_half_health_quake() {
-    for kind in [ABBOT, WIDOW, REGENT] {
+    for kind in [ABBOT, WIDOW, REGENT, REVENANT] {
         let mut g = opponent(kind, 2.);
         g.foes[0].cd = 0.;
         g.step(input(0));
@@ -435,6 +435,157 @@ fn each_boss_interrupts_its_attack_for_one_half_health_quake() {
         assert_eq!(count(&g, Fx::Strike), 0);
         assert_eq!(count(&g, Fx::Hurt), 1);
     }
+}
+
+#[test]
+fn revenant_remembers_six_actions_and_reverses_them_at_half_health() {
+    use crate::revenant::Revenant;
+    use Pattern::*;
+    // Light, heavy, leap, weapon art, parry and Echo.
+    let moves = (1 << 3) | (2 << 6) | (3 << 9) | (4 << 12) | (5 << 15);
+    let spear = Revenant::new(1, moves, 6);
+    let first = [Slash, Crush, Nova, Fan, Riposte, Orbs, Rush];
+    let second = [Spiral, Riposte, Orbs, Rain, Cleave, Fan, Rain];
+    for i in 0..28 {
+        assert_eq!(spear.pattern(i, false), first[i % 7]);
+        assert_eq!(spear.pattern(i, true), second[i % 7]);
+    }
+}
+
+#[test]
+fn revenant_weapon_changes_the_duel_and_missing_records_get_a_playable_sequence() {
+    use crate::revenant::Revenant;
+    use Pattern::*;
+    for (weapon, art, signature) in [(0, Cleave, Riposte), (1, Fan, Rush), (2, Crush, Nova)] {
+        let echo = Revenant::new(weapon, 3 | (6 << 3), 2);
+        assert_eq!(echo.pattern(0, false), art);
+        assert_eq!(echo.pattern(1, false), Rush);
+        assert_eq!(echo.pattern(2, false), signature);
+        assert_eq!(echo.pattern(3, false), art);
+        let chain = Revenant::new(weapon, 0, 6);
+        assert_eq!(
+            chain.pattern(2, false),
+            [Riposte, Fan, Crush][weapon as usize]
+        );
+        assert_eq!(chain.pattern(5, false), chain.pattern(2, false));
+        let fallback = Revenant::new(weapon, u32::MAX, 0);
+        assert_eq!(fallback.pattern(0, false), Rush);
+        assert_eq!(fallback.pattern(3, false), art);
+    }
+    let invalid = Revenant::new(u32::MAX, u32::MAX, u32::MAX);
+    for i in 0..6 {
+        assert_eq!(invalid.pattern(i, false), Slash);
+    }
+    assert_eq!(invalid.pattern(6, false), Riposte);
+}
+
+#[test]
+fn revenant_closes_a_long_gap_before_using_the_recorded_attack() {
+    let mut g = arena();
+    g.revenant = crate::revenant::Revenant::new(0, 1, 1);
+    g.hero.b.p = v(0., 12.);
+    g.spawn(REVENANT, v(0., -12.), 1., 1., false);
+    let f = g.foes[0];
+    assert!(f.enemy() && f.boss());
+    assert_eq!(f.b.hp, 510.);
+    until(&mut g, 0, |s| count(s, Fx::Wind) == 1);
+    assert_eq!(g.foes[0].pattern, Pattern::Rush);
+    assert_eq!(g.foes[0].sequence, 0);
+    until(&mut g, 0, |s| count(s, Fx::Wind) == 2);
+    assert_eq!(g.foes[0].pattern, Pattern::Crush);
+    assert_eq!(g.foes[0].sequence, 1);
+    assert!(g.hero.b.hp < g.hero.b.max);
+}
+
+#[test]
+fn revenant_warns_of_two_waves_and_opens_phase_two_with_the_latest_action() {
+    let mut g = arena();
+    g.revenant = crate::revenant::Revenant::new(0, 5 << 3, 2);
+    g.spawn(REVENANT, v(0., -2.), 1., 1., false);
+    g.foes[0].cd = 0.;
+    g.step(input(0));
+    assert_eq!(g.foes[0].pattern, Pattern::Slash);
+    g.damage_foe(0, 260., 0., V::NORTH, 0., 0);
+    g.step(input(0));
+    let zones = &g.zones;
+    assert_eq!(zones.len(), 5);
+    assert_eq!(zones[0].kind, Area::Quake);
+    for zone in &zones[1..] {
+        assert_eq!(zone.kind, Area::Smite);
+        assert!(zone.delay > zones[0].delay + 0.6);
+        assert!(((zone.pos - g.foes[0].b.p).len() - 6.25).abs() < 0.001);
+    }
+    until(&mut g, 0, |s| count(s, Fx::Wind) == 2);
+    assert_eq!(g.foes[0].pattern, Pattern::Spiral);
+    until(&mut g, 0, |s| count(s, Fx::Strike) == 1);
+    assert_eq!(g.foes.len(), 1);
+    assert_eq!(count(&g, Fx::Spawn), 0);
+    assert_eq!(count(&g, Fx::Phase), 1);
+    assert_eq!(count(&g, Fx::Shot), 20);
+}
+
+#[test]
+fn fresh_gear_duels_finish_and_reward_using_more_than_light_attacks() {
+    fn duel(weapon: u32, foe: u32, moves: u32, len: u32, active: bool) -> bool {
+        let mut g = arena();
+        g.hero.b.p = v(0., 8.);
+        g.stats[0] = weapon as f32;
+        g.hero.flasks = 1;
+        g.revenant = crate::revenant::Revenant::new(foe, moves, len);
+        g.spawn(REVENANT, v(0., -4.), 1.3, 1.05, false);
+        for _ in 0..2700 {
+            let f = g.foes[0];
+            let h = &g.hero;
+            if !f.alive() || h.b.hp <= 0. {
+                break;
+            }
+            let delta = f.b.p - h.b.p;
+            let dist = delta.len();
+            let buttons = if active && h.focus >= 100. && g.ghost.is_none() {
+                ECHO
+            } else if active && h.flasks > 0 && h.b.hp < 50. {
+                DRINK
+            } else if active && h.leap_cd == 0. && h.stamina >= 18. && dist < 8. {
+                LEAP
+            } else if active && h.skill_cd == 0. && h.stamina >= 20. && dist < 3. {
+                SKILL
+            } else if dist < 3. {
+                LIGHT
+            } else {
+                0
+            };
+            g.step(Input {
+                dir: if dist > 1.7 { delta.norm() } else { V::ZERO },
+                aim: delta.norm(),
+                buttons,
+                lock: 1,
+            });
+        }
+        assert_eq!(count(&g, Fx::Kill), 1, "duel timed out for {moves:o}");
+        assert_eq!(g.foes.len(), 1);
+        assert_eq!(count(&g, Fx::Phase), 1);
+        assert!(count(&g, Fx::Wind) >= 2);
+        g.hero.b.hp > 0.
+    }
+    let mut wins = [0, 0];
+    // Three bits per digit. The mixed history is art, Echo, then leap.
+    for (moves, len) in [
+        (0o253, 3),
+        (0, 6),
+        (0o111111, 6),
+        (0o666666, 6),
+        (0o444444, 6),
+        (0, 0),
+    ] {
+        for active in [false, true] {
+            for weapon in 0..3 {
+                for foe in 0..3 {
+                    wins[active as usize] += usize::from(duel(weapon, foe, moves, len, active));
+                }
+            }
+        }
+    }
+    assert!(wins[1] > wins[0], "light and mixed wins {wins:?}");
 }
 
 #[test]

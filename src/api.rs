@@ -52,6 +52,10 @@ pub extern "C" fn wall(x: f32, z: f32, hx: f32, hz: f32) {
     });
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn revenant(weapon: u32, moves: u32, count: u32) {
+    game(|g| g.revenant = crate::revenant::Revenant::new(weapon, moves, count));
+}
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn spawn(kind: usize, x: f32, z: f32, hp: f32, power: f32, elite: u32) -> usize {
     game(|g| g.spawn(kind, v(x, z), hp, power, elite != 0))
 }

@@ -25,6 +25,7 @@ export function shuffled(r,items){
 export const BIOMES=['Moonfall Cloister','The Verdigris Choir','Cinder Reliquary','Astral Court']
 export const BOSSES=['abbot','widow','regent']
 export const ENEMIES={
+  revenant:['The Unquiet Echo','A shape left by a previous defeat. It borrows your weapon and follows your last moves. At half health, escape the quake and watch the order reverse.'],
   guard:['Vigil Knight','The old guard still keeps the same watch. Parry the flash of steel or slip behind the sword.'],
   hound:['Rift Hound','A hungry shape sewn from broken cloaks. Step across its charge after the line stops turning.'],
   archer:['Vow Archer','Its arrows break on pillars. Parry just before impact to send an arrow home.'],
@@ -70,7 +71,8 @@ export const DYES=[
   ['Wisteria','#8742c9','Defeat the Widow of Glass.'],
   ['Kingsgold','#de9328','Defeat the Last Regent.'],
   ['Frost','#dfedff','Parry 25 blows.'],
-  ['Raven','#17162a','Win a descent with at least two oaths.']
+  ['Raven','#17162a','Win a descent with at least two oaths.'],
+  ['Night Orchid','#e242bc','Defeat your Unquiet Echo.']
 ]
 // Run relics are additive with other relics, after permanent stat caps.
 // Perks 0–11 live in the armory. 12–24 are implemented by the Rust arena.
@@ -124,7 +126,7 @@ export function sheet(save,preview=null){
   return s
 }
 export function unlockedDyes(book){
-  return [true,...BOSSES.map(b=>book.kills[b]>0),book.parries>=25,book.oathWin>=2]
+  return [true,...BOSSES.map(b=>book.kills[b]>0),book.parries>=25,book.oathWin>=2,book.kills.revenant>0]
 }
 export function newSave(seed=1){
   return {version:1,armory:A.createArmory(seed),run:null,
@@ -136,6 +138,10 @@ export function newSave(seed=1){
 export function createRun(save,seed,oaths=[],mode='normal',daily=false){
   const r=save.run={seed:seed>>>0||1,depth:1,type:'entry',oaths:[...oaths],daily,mode,route:[],hp:0,energy:50,
     flasks:2,relics:[],claimed:false,pending:null,kills:0,parries:0,time:0,silver:0,rooms:0,secrets:0,won:false}
+  if(!daily&&save.book.heirloom){
+    r.relics.push(save.book.heirloom)
+    delete save.book.heirloom
+  }
   r.hp=sheet(save).hp;r.flasks=maxFlasks(r);save.book.runs++
   return r
 }
@@ -251,6 +257,7 @@ export const MEDALS=[
   ['oath','Black Laurels','Win under two or more oaths.','crown',s=>s.book.oathWin>=2],
   ['abyss','And Still I Fall','Reach chamber 20 in Endless.','comet',s=>s.book.depth>=20],
   ['fast','Before Daybreak','Finish twelve chambers in ten minutes.','boot',s=>s.book.fastest>0&&s.book.fastest<600],
+  ['mirror','The Other Side','Silence your Unquiet Echo.','echo',s=>s.book.kills.revenant>0],
   ['deep','Keeper of the Ways','Restore all three seals and escape the Hollow Ways.','portal',s=>s.book.labyrinths>0],
   ['lore','No Stone Unturned','Find every relic.','tree',s=>s.book.relics.length===RELICS.length],
 ]

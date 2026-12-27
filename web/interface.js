@@ -1,3 +1,4 @@
+import {challenge} from './echo.js'
 import {embark,leaveMaze} from './expedition.js'
 import {HUD} from './hud.js'
 import {panels} from './panels.js'
@@ -79,6 +80,16 @@ export class Interface {
     if(g.loading)return
     if(arsenalEvent(this,a,id))return
     switch(a){
+      case 'mirror':
+        if(g.screen==='result')g.title()
+        if(g.save.book.remnant)g.panel('mirror')
+        break
+      case 'challenge':challenge(g);break
+      case 'inherit':
+        if(g.screen==='aftermath'&&p.reward?.relics.includes(id)){
+          g.save.book.heirloom=id;g.store();this.refresh()
+        }
+        break
       case 'begin':case 'retry':g.newRun();break
       case 'continue':g.enter();break
       case 'spar':g.practice(id);break
@@ -131,7 +142,7 @@ export class Interface {
     }
     if(screen==='map'&&g.stage?.name==='gates'&&['Digit1','Digit2'].includes(code)){g.nextRoom(code==='Digit1'?0:1);return true}
     if(screen==='reward'&&/^Digit[1-3]$/.test(code)){this.click('relic',g.run.pending.offered[+code[5]-1]);return true}
-    if((screen==='pause'&&code==='KeyP')||(screen==='map'&&code==='KeyM')||(screen==='armory'&&['KeyI','KeyB','KeyT'].includes(code))||(screen==='help'&&code==='KeyH')){
+    if((screen==='pause'&&code==='KeyP')||(['map','mirror'].includes(screen)&&code==='KeyM')||(screen==='armory'&&['KeyI','KeyB','KeyT'].includes(code))||(screen==='help'&&code==='KeyH')){
       this.click('back');return true
     }
     return false

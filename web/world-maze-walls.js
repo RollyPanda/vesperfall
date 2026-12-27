@@ -120,8 +120,9 @@ function rose(g,y){
 function shroud(g,h){
   const {p,banner,trim,rng}=g
   const phase=rng(0,TAU),n=g.high?8:5,m=g.high?6:4
+  // Offset the hem beyond the banner shader's inward gust on both faces.
   const pt=(u,v)=>[(u-.5)*1.41,h-.745-v*(h-1.19)+(.35*v**3)*Math.abs(u-.5),
-    .535+Math.sin(phase+u*12+v*1.79)*.049]
+    .596+v*.087+Math.sin(phase+u*12+v*1.79)*.049]
   for(let j=0;j<n;j++){
     const a=j/n,b=a+1/n,shade=.76+.22*Math.sin(phase+a*12)
     for(let k=0;k<m;k++){
@@ -130,7 +131,7 @@ function shroud(g,h){
         [[a,c],[b,c],[b,d],[a,d]])
     }
   }
-  trim.shaft([-.913,h-.69,.529],[.913,h-.69,.529],.054,.054,darkGold,5)
+  trim.shaft([-.913,h-.69,.596],[.913,h-.69,.596],.054,.054,darkGold,5)
 }
 
 // The three repeating monuments use the same crown and pointed surround.

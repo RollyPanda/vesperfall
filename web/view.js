@@ -80,9 +80,14 @@ export class GameView{
     let a=this.actors.get(id)
     if(b.hp<=0&&id!==0&&b.elapsed>1.2){if(a)this.drop(id);return}
     if(!a){
-      const {weapon,tier,dye}=this.look
-      a=createActor({kind:hero?'hero':b.kind==='dummy'?'guard':b.kind,elite:!!b.elite,biome:this.room.biome,
-        weapon,tier,dye:DYES[dye][1],ghost:id===99})
+      const rival=b.kind==='revenant'
+      const {weapon,tier,dye}=rival?this.room.remnant:this.look
+      a=createActor({kind:hero||rival?'hero':b.kind==='dummy'?'guard':b.kind,elite:!!b.elite,biome:this.room.biome,
+        weapon,tier,dye:rival?0x7111a3:DYES[dye][1],ghost:id===99})
+      if(rival){
+        a.mesh.material.color.set(0xc289ff)
+        a.mesh.material.emissive.set(0x671a87)
+      }
       this.actors.set(id,a)
       a.shadow=new T.Mesh(this.patch,this.shadow)
       a.shadow.rotation.x=-Math.PI/2;a.shadow.renderOrder=1
@@ -98,6 +103,14 @@ export class GameView{
     b.glow=b.action==='charge'?b.phase:b.action==='windup'?b.phase:b.enraged?.35:hero?.13:0
     if(b.kind==='dummy'&&b.action==='idle')b.time=t*.32
     a.update(b,dt)
+    if(b.kind==='revenant'){
+      const heat=b.action==='windup'?b.phase:.13
+      a.mesh.material.emissive.setRGB(.14+heat*.44+b.hit,.018+heat*.09+b.hit*.6,(b.enraged?.047:.34)+heat*.3+b.hit)
+      if(b.hp>0){
+        this.fx.stamp(b.x,b.z,1.11,b.enraged?0xff4856:0xde5aff,3,.7)
+        this.fx.sparks.add(b.x+.47*Math.sin(t*7),.7,b.z+.5*Math.cos(t*7),0xf582ff,.24,.65,0,1.4,0)
+      }
+    }
     this.fx.trail(a,b,dt)
   }
   aim(deltaX,deltaY){

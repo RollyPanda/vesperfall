@@ -7,6 +7,7 @@ const SLOTS=[PREFIX+'dawn',PREFIX+'dusk']
 const ok=(n,low=0,high=Number.MAX_SAFE_INTEGER)=>Number.isFinite(n)&&n>=low&&n<=high
 const ints=(n,low,high)=>Number.isInteger(n)&&ok(n,low,high)
 const known=(a,set)=>Array.isArray(a)&&a.length<=set.length&&new Set(a).size===a.length&&a.every(v=>set.includes(v))
+const trace=a=>Array.isArray(a)&&a.length<=6&&a.every(x=>ints(x,0,6))
 const bool=v=>typeof v==='boolean'
 const allowedOaths=OATHS.map(o=>o.id),loot=RELICS.map(r=>r.id)
 const mode=x=>['normal','nightmare','story'].includes(x)
@@ -26,7 +27,12 @@ export function validSave(s){
       ||typeof b.kills!=='object'||Array.isArray(b.kills)||!Object.entries(b.kills).every(([k,v])=>Object.hasOwn(ENEMIES,k)&&ints(v))
       ||!known(b.medals,MEDALS.map(m=>m[0]))||!known(b.relics,loot)||!validSummary(b.lastRun))return false
     if(b.labyrinths!==undefined&&!ints(b.labyrinths))return false
+    const f=b.remnant
+    if(f!==undefined&&(!f||!ints(f.seed,1,0xffffffff)||!ints(f.depth,1,100000)||!ints(f.weapon,0,2)||
+      !ints(f.tier,0,5)||!trace(f.moves)||!known(f.relics,loot)||f.relics.length>3))return false
+    if(b.heirloom!==undefined&&!loot.includes(b.heirloom))return false
     if(r===null)return true
+    if(r.trace!==undefined&&!trace(r.trace))return false
     if(!validExcursion(r))return false
     if(!ints(r.seed,1,0xffffffff)||!ints(r.depth,1,100000)||!known(r.oaths,allowedOaths)||!mode(r.mode)
       ||!known(r.relics,loot)||!bool(r.daily)||!bool(r.claimed)||!bool(r.won)||!ok(r.hp,1,1000)

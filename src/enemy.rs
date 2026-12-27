@@ -21,6 +21,7 @@ impl Sim {
             URN => (1., 0., 0., 0.42, 1.),
             DUMMY => (180., 0., 0., 0.44, 70.),
             BEACON => (58., 0., 0., 0.55, 70.),
+            REVENANT => (510., 15., self.revenant.pace, 0.46, 155.),
             _ => return 0,
         };
         let pos = self.confine(p, radius);
@@ -110,6 +111,7 @@ impl Sim {
             ABBOT => [Crush, Fan, Rush, Nova, Slash, Rain][k % 6],
             WIDOW => [Orbs, Rain, Fan, Siphon, Summon, Spiral][k % 6],
             REGENT => [Rush, Cleave, Orbs, Riposte, Rain, Crush, Spiral][k % 7],
+            REVENANT => self.revenant.pattern(k, f.enraged),
             _ => {
                 if f.elite && k % 3 == 2 {
                     Rush
@@ -204,7 +206,20 @@ impl Sim {
             * (if f.slow > 0. { 0.68 } else { 1. })
             * self.speed;
         let a = f.b.anim;
-        let pat = self.pick_pattern(f, d);
+        let attack = self.pick_pattern(f, d);
+        // A long retreat invites a gap closer. Keep the recorded blow for
+        // when the Echo reaches melee distance.
+        let pursue = f.kind == REVENANT
+            && d > 6.
+            && matches!(
+                attack,
+                Pattern::Slash
+                    | Pattern::Crush
+                    | Pattern::Riposte
+                    | Pattern::Cleave
+                    | Pattern::Nova
+            );
+        let pat = if pursue { Pattern::Rush } else { attack };
         let (trigger, wind, range, arc) = Self::spec(f, pat);
         if f.boss() && !f.enraged && f.b.hp <= f.b.max * 0.5 {
             f.enraged = true;
@@ -214,6 +229,15 @@ impl Sim {
             f.b.vel = V::ZERO;
             self.fx(Fx::Phase, i + 1, f.b.p, dir, 0., 0., 0.);
             self.zone(Area::Quake, i + 1, f.b.p, 5.6, f.power, 1.03);
+            if f.kind == REVENANT {
+                // The quake pushes players out. Mark the cardinal points
+                // before it detonates so an angled roll reaches safety.
+                let axis = if d < 0.001 { V::NORTH } else { dir };
+                for k in 0..4 {
+                    let offset = axis.rot(PI * 0.5 * k as f32) * 6.25;
+                    self.zone(Area::Smite, i + 1, f.b.p + offset, 1.7, f.power, 1.85);
+                }
+            }
             self.foes[i] = f;
             return;
         }
@@ -238,7 +262,9 @@ impl Sim {
                         (wind / haste).max(0.37),
                         (f.sequence % 3) as u8,
                     );
-                    f.sequence += 1;
+                    if !pursue {
+                        f.sequence += 1;
+                    }
                     f.side *= -1.;
                     self.pressure = if f.boss() { 0.4 } else { 0.29 };
                     self.fx(
@@ -385,7 +411,10 @@ impl Sim {
                         Pattern::Rush => 0.65,
                         _ => 0.53,
                     };
-                    f.b.play(Act::Recover, len / haste, 0);
+                    // Echoes chain their next attack sooner. The windup and
+                    // parry windows stay readable even with a fast weapon.
+                    let pause = if f.kind == REVENANT { len * 0.48 } else { len };
+                    f.b.play(Act::Recover, pause / haste, 0);
                 }
             }
             Act::Recover | Act::Stagger | Act::Echo if a.done() => {
@@ -399,10 +428,12 @@ impl Sim {
                     HOUND => 1.03,
                     MAUL => 0.91,
                     ABBOT..=REGENT => 0.14,
+                    REVENANT => 0.055,
                     DUELIST => 0.41,
                     _ => 0.78,
                 };
-                f.cd = (delay + self.random() * 0.41) / haste;
+                let variance = if f.kind == REVENANT { 0.09 } else { 0.41 };
+                f.cd = (delay + self.random() * variance) / haste;
             }
             _ => {}
         }

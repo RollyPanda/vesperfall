@@ -77,7 +77,11 @@ export class Controls{
     if(code==='Escape'||code==='KeyP')g.panel('pause')
     else if(code==='Tab'){e.shiftKey?g.lock(true):g.lock()}
     else if(code==='KeyF')g.interact()
-    else if(code==='KeyM')g.panel('map')
+    else if(code==='KeyM'){
+      if(g.dueling)g.panel('mirror')
+      else if(g.training)g.panel('practice')
+      else g.panel('map')
+    }
     else if(code==='KeyG'&&g.stage.name==='gates')g.panel('map')
     else if(code==='KeyI'||code==='KeyB')g.panel('armory')
     else if(code==='KeyT')g.panel('armory',{tab:'talents'})

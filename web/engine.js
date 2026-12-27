@@ -1,6 +1,7 @@
 // The field order mirrors src/api.rs. The view into WebAssembly memory lives
 // only as long as this synchronous decode, so memory growth is harmless.
-export const KINDS = ['hero','guard','hound','archer','maul','seer','duelist','abbot','widow','regent','urn','dummy','beacon']
+import {encodeMoves} from './echo.js'
+export const KINDS = ['hero','guard','hound','archer','maul','seer','duelist','abbot','widow','regent','urn','dummy','beacon','revenant']
 export const ACTIONS = ['idle','light','heavy','charge','guard','parry','dodge','leap','echo','stagger','die','windup','attack','recover','cast','drink','sprint']
 export const PATTERNS = ['slash','rush','arrow','crush','orbs','riposte','nova','rain','fan','summon','spiral','cleave','siphon']
 export const EFFECTS = ['swing','damage','kill','hurt','block','parry','dodge','heal','shatter','wind','strike','shot','burst','echo','endure','break','phase','chain','skill','empty','rebound','evade','spawn','mark']
@@ -23,6 +24,10 @@ export class Engine {
     if(room.walls?.length){
       for(const w of room.walls)this.wasm.wall(w.x,w.z,w.hx,w.hz)
       this.wasm.control(5,0,0)
+    }
+    if(room.remnant){
+      const {weapon,moves}=room.remnant
+      this.wasm.revenant(weapon,encodeMoves(moves),moves.length)
     }
     for(const spawn of room.spawns)this.spawn(spawn)
     this.wasm.control(2,room.delay??0.6,0)
@@ -63,7 +68,7 @@ export class Engine {
       b.kind=KINDS[f[j++]];b.elite=!!f[j++];b.r=f[j++];b.poise=f[j++];b.maxPoise=f[j++]
       b.enraged=!!f[j++];b.pattern=PATTERNS[f[j++]];b.range=f[j++];b.arc=f[j++]
       b.tx=f[j++];b.tz=f[j++];b.burn=f[j++];b.slow=f[j++];b.mark=f[j++]
-      b.boss=['abbot','widow','regent'].includes(b.kind)
+      b.boss=['abbot','widow','regent','revenant'].includes(b.kind)
       b.enemy=!['urn','dummy','beacon'].includes(b.kind)
     }
     d.shots.length=f[3]

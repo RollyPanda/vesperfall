@@ -7,6 +7,7 @@ mod api;
 mod enemy;
 mod maze;
 mod player;
+mod revenant;
 mod sim;
 #[cfg(test)]
 mod tests;

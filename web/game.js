@@ -8,6 +8,7 @@ import * as D from './descent.js'
 import * as A from './armory.js'
 import {excursionRoom,inMaze,mayDelve} from './maze.js'
 import {tickMaze,mazeInteract} from './expedition.js'
+import * as Echo from './echo.js'
 import {Interface} from './interface.js'
 
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1
@@ -44,9 +45,9 @@ export class Game{
     if(this.vault.warning)this.ui.notify(this.vault.warning,9000)
     this.next=requestAnimationFrame(this.frame)
   }
-  get run(){return this.training?this.practiceRun:this.save.run}
+  get run(){return this.dueling?this.duelRun:this.training?this.practiceRun:this.save.run}
   get data(){return this.engine.data}
-  get mutable(){return !this.stage||this.training||this.run?.claimed&&!inMaze(this.run)||this.stage.ready}
+  get mutable(){return this.dueling?!!this.stage?.ready:!this.stage||this.training||this.run?.claimed&&!inMaze(this.run)||this.stage.ready}
   get stats(){return this.training?A.stats(this.save.armory):D.sheet(this.save)}
   get look(){
     const arm=this.save.armory,weapon=A.equipped(arm,'weapon')
@@ -65,7 +66,7 @@ export class Game{
   }
   soundscape(){
     this.audio.scene({menu:!this.stage,paused:this.screen!=='play'&&!!this.stage,biome:this.room?.biome||0,
-      boss:this.room?.boss||false,combat:this.stage?.name==='fight'||!!this.stage?.skirmish})
+      boss:this.room?.boss||false,combat:this.stage?.name==='fight'||!!this.stage?.skirmish||this.stage?.name==='duel'})
   }
   panel(screen,params={},remember=true){
     if(this.loading||this.stage?.dead&&screen!=='result')return
@@ -87,7 +88,7 @@ export class Game{
     this.last=0;this.bank=0
   }
   title(){
-    this.training=false;this.loading=false
+    this.training=false;this.dueling=false;this.loading=false
     this.view?.clear();this.input.release()
     this.stage=null;this.room=null;this.stack.length=0
     this.screen='title';this.ui.show('title');this.soundscape()
@@ -115,7 +116,7 @@ export class Game{
   rebuild(){
     if(!this.stage)return
     const s=this.stats,r=this.run
-    this.engine.equip(s,this.training?s.hp:r.hp,this.training?100:r.energy,this.training?3:r.flasks)
+    this.engine.equip(s,this.training||this.dueling?s.hp:r.hp,this.training?100:r.energy,this.training?3:r.flasks)
     this.engine.read()
     this.view.outfit(this.look);this.ui.status()
   }
@@ -134,12 +135,12 @@ export class Game{
     this.practiceRun={depth:1,seed:7354,type:'practice',mode:'normal',flasks:3,oaths:[],energy:100,claimed:false,relics:[]}
     return this.enter(true)
   }
-  async enter(training=false){
+  async enter(training=false,dueling=false){
     if(this.loading)return
-    this.training=training
+    this.training=training;this.dueling=dueling
     if(!this.run)return this.title()
     this.input.release();this.loading=true;this.stack.length=0
-    const r=this.run,room=this.room=inMaze(r)?excursionRoom(r):D.buildRoom(r)
+    const r=this.run,room=this.room=dueling?Echo.mirrorRoom(r,this.save.book.remnant):inMaze(r)?excursionRoom(r):D.buildRoom(r)
     if(training&&this.practiceKind!=='dummy')room.spawns=[{kind:this.practiceKind,x:0,z:0}]
     this.screen='loading';this.ui.show('loading')
     try{
@@ -151,18 +152,18 @@ export class Game{
       this.view.enter(room,this.look)
       this.view.resize()
       const s=this.stats
-      this.engine.room(room,s,training?s.hp:r.hp,r.energy,r.flasks)
+      this.engine.room(room,s,training||dueling?s.hp:r.hp,r.energy,r.flasks)
       this.tally=D.tally()
       if(room.maze){this.engine.wasm.control(0,room.checkpoint.x,room.checkpoint.z);this.engine.read()}
-      const name=room.maze?'maze':training?'practice':r.claimed?r.pending?'loot':'gates':room.type==='vault'?'puzzle':room.type==='trader'?'trader':'fight'
-      this.stage={name,ready:room.maze||!r.claimed,excursion:room.maze?r.excursion:null,age:0,played:[],beat:-1,wave:0,cleared:false,ended:false,dead:false,loot:{x:0,z:room.startZ-3},
+      const name=dueling?'duel':room.maze?'maze':training?'practice':r.claimed?r.pending?'loot':'gates':room.type==='vault'?'puzzle':room.type==='trader'?'trader':'fight'
+      this.stage={name,ready:dueling||room.maze||!r.claimed,excursion:room.maze?r.excursion:null,age:0,played:[],beat:-1,wave:0,cleared:false,ended:false,dead:false,loot:{x:0,z:room.startZ-3},
         delay:0,meteor:2.8,steps:0,hint:0,lastSafe:1}
       this.view.draw(this.data,this.stage,TICK)
       await frames()
       this.loading=false;this.resume()
       this.ui.arrival()
       if(r.pending)this.panel('reward')
-      else if(r.claimed&&r.depth===12)this.panel('victory')
+      else if(!dueling&&r.claimed&&r.depth===12)this.panel('victory')
       if(this.vault.warning)this.ui.notify(this.vault.warning,6800)
     }catch(e){
       console.error(e)
@@ -281,6 +282,8 @@ export class Game{
     const sound=e.type==='kill'&&e.id===0?'death':e.type
     const value=e.type==='damage'?e.c:e.type==='swing'?(e.id===99?-1:e.c):e.a
     this.audio.sfx(sound,value,pan)
+    if(this.run&&!this.training&&!this.dueling&&!this.stage.dead&&
+        (this.stage.name==='fight'||this.stage.skirmish))Echo.remember(this.run,e)
     if(e.type==='damage'&&e.c)t.crit++
     if(e.type==='parry')t.parries++
     if(e.type==='evade')t.evades++
@@ -298,17 +301,27 @@ export class Game{
     const dead=d.hero.hp<=0
     if(dead&&!s.dead){
       s.dead=true;s.age=0;this.input.release()
-      if(!this.training){
+      if(!this.training&&!this.dueling){
+        Echo.capture(this.save)
         D.endRun(this.save,'fallen',this.tally)
         this.store()
       }
     }
     if(s.dead){
       if(s.age>1.22){
+        if(this.dueling)return Echo.settle(this,false)
         if(this.training)return this.practice(this.practiceKind)
         this.panel('result',{},false)
       }
       return
+    }
+    if(s.name==='duel'&&d.foes.every(f=>f.hp<=0)){
+      if(!s.cleared){
+        s.cleared=true;s.age=0;this.engine.wasm.control(3,0,0)
+        this.view.lock=0
+        this.view.fx.ring(d.hero.x,d.hero.z,3.35,0xf59eff,.8)
+      }
+      if(s.age>.95)return Echo.settle(this,true)
     }
     if(s.name==='maze')tickMaze(this)
     // Safe rooms permit using a flask or spending focus. Persist only a

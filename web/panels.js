@@ -1,6 +1,7 @@
 import {icon,insignia,button,small,time,kbd,label,itemArt,art,num,esc,rule} from './glyphs.js'
 import * as A from './armory.js'
 import * as D from './descent.js'
+import {MOVES} from './echo.js'
 import {drawMap,mayDelve,inMaze} from './maze.js'
 import {arsenal,itemSummary} from './arsenal.js'
 
@@ -20,25 +21,26 @@ function title(g){
     <h1>Vesperfall</h1><div class="subtitle">Echoes of the Crown</div></div>
     <nav class="start-list">
       <button data-act="${r?'continue':'begin'}" class="start"><i>${icon(r?'portal':'blade',26)}</i><span>${r?'Continue':'Begin descent'}${r?`<small>Chamber ${fmt(r.depth)}  ·  ${D.BIOMES[D.biomeOf(r.depth)]}</small>`:''}</span>${icon('chevron',19)}</button>
+      ${!r&&b.remnant?`<button data-act="mirror" class="menu-entry challenge">${icon('echo',21)}<span>Unquiet Echo</span></button>`:''}
       ${choices.map(([key,name,i])=>`<button data-act="${key}" class="menu-entry">${icon(i,21)}<span>${name}</span>${key==='armory'&&spare?`<b class="notify-dot" title="Unspent talent points">${spare}</b>`:''}</button>`).join('')}
       <button data-act="${r?'retire':'custom'}" class="menu-entry">${icon(r?'reset':'eclipse',21)}<span>${r?'End descent':'Oaths & daily run'}</span></button>
     </nav>
     </div>
     <div class="home-foot"><div class="row">
       ${small('options','settings','Options') + small('mute',g.save.settings.muted?'mute':'sound','Toggle sound') + small('help','help','How to play')}
-      <span>${g.vault.warning?'Manual saves only':b.rooms?'Level '+a.level+'   ·   '+b.rooms+' chambers cleared':'Local save'}</span></div>
+      <span>${g.vault.warning?'Manual saves only':b.heirloom&&!r?'Inherited · '+D.relic(b.heirloom).name:b.rooms?'Level '+a.level+'   ·   '+b.rooms+' chambers cleared':'Local save'}</span></div>
       <div class="row"><span class="home-ver">v1.0</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
 }
 function pause(g){
   const s=g.save
-  return part(g.training?'Training hall':'Chamber '+fmt(g.room.depth)+'  ·  '+D.BIOMES[g.room.biome],'Paused',`<div class="menu-column">
+  return part(g.dueling?'The Mirror Court':g.training?'Training hall':'Chamber '+fmt(g.room.depth)+'  ·  '+D.BIOMES[g.room.biome],'Paused',`<div class="menu-column">
     ${button('resume','Resume','blade','primary')}
     ${button('armory','Armory','shield')}
-    ${g.training?button('practice','Sparring partner','crossed'):button('map','Descent map','map')}
+    ${g.dueling?button('mirror','Echo sequence','echo'):g.training?button('practice','Sparring partner','crossed'):button('map','Descent map','map')}
     ${button('help','How to play','help')}
     ${button('options','Options','settings')}
     ${button('title','Return to title','back')}
-    <p class="dim">${g.training?'Practice has no cost.':inMaze(s.run)?'Your last maze checkpoint is saved.':s.run?.claimed?'Rewards are saved.':'Your checkpoint is the entrance of this chamber.'}</p></div>`,'slim','resume')
+    <p class="dim">${g.dueling?'Return to the title to restart this duel later.':g.training?'Practice has no cost.':inMaze(s.run)?'Your last maze checkpoint is saved.':s.run?.claimed?'Rewards are saved.':'Your checkpoint is the entrance of this chamber.'}</p></div>`,'slim','resume')
 }
 function settings(g,p){
   const s=g.save.settings
@@ -180,10 +182,42 @@ function ending(g,win){
     <p>${win?'Your blade rests where a crown once stood. Far below the empty throne, another bell begins to ring.':'Your relics return to the court. You keep your gear, silver, mastery and talents.'}</p>
     ${tally([['Chambers',r.rooms],['Enemies',r.kills],['Parries',r.parries],['Silver',r.silver],['Time',time(r.time)]])}
     <div class="row center wrap">${win?button('gate:0','Enter Endless','eclipse','primary')+button('victory-exit','Retire victorious','crown'):
-      button('retry','New descent','reset','primary')+button('after-armory','Armory','shield')+button('title','Title','back')}</div>`,'medium result','')
+      (g.save.book.remnant?button('mirror','Face your Echo','echo','challenge'):'')+button('retry','New descent','reset','primary')+button('after-armory','Armory','shield')+button('title','Title','back')}</div>`,'medium result','')
+}
+function mirror(g){
+  const f=g.save.book.remnant
+  const actions=f.moves.length?f.moves:[6,0,1,3]
+  return part('The Mirror Court · Chamber '+fmt(f.depth),'Unquiet Echo',`
+    <div class="reflection"><div class="shade-sigil">${icon('echo',60)}</div>
+      <div><h3>${A.WEAPONS[f.weapon]}  ·  ${g.save.settings.mode}</h3>
+      <p>Your fallen self wields your old weapon. Each move below becomes an attack. At half health, the Echo turns your sequence against you in reverse.</p></div></div>
+    <h4>${f.moves.length?'Last moves':'The silent opening'}</h4>
+    <div class="memory-line">${actions.map((n,i)=>`<div><span>${i+1}</span>${icon(['blade','crossed','leap','flame','shield','echo','dodge'][n],26)}<b>${MOVES[n]}</b></div>`).join('')}</div>
+    <p>You enter at full health with one flask. Retry freely. A new fall replaces this Echo.</p>
+    <p class="gold">Victory earns silver, a rune${g.save.book.kills.revenant?'':' and the Night Orchid cloak dye'}.${f.relics.length?' Take one lost relic into your next standard descent.':''}</p>
+    <div class="row center wrap">${g.dueling?button('back','Return to duel','blade','primary'):
+      button('challenge','Enter the mirror','echo','primary')+button('armory','Armory','shield')}</div>`,'medium')
+}
+function aftermath(g,p){
+  const m=p.reward
+  if(!m)return part('The Mirror Court','The Echo endures',`<p>Your reflection keeps the same moves. Dodge through its violet ring, then break its guard with a charged blow.</p>
+    <div class="row wrap center">${button('challenge','Try again','echo','primary')+button('mirror','Study its moves','book')+button('title','Title','back')}</div>`,'medium result','title')
+  const has=m.relics.length>0
+  return part('The Mirror Court','The Echo bows',`
+    <div class="shade-sigil">${icon('echo',55)}</div>
+    <h3>+${m.silver} silver ${m.rune?' · '+A.RUNES.find(r=>r.id===m.rune).name+' rune':''}</h3>
+    ${m.first?'<p class="gold">Night Orchid dye unlocked in the Armory.</p>':''}
+    ${has?`<p>Choose one relic to bring into your next descent. Daily routes leave this gift untouched.</p>
+      <div class="offers">${m.relics.map(id=>{
+        const t=D.relic(id),chosen=id===g.save.book.heirloom
+        return `<button class="relic ${chosen?'selected':''}" data-act="inherit:${id}"><span>${icon(chosen?'check':t.icon,28)}</span><h4>${t.name}</h4><p>${t.desc}</p></button>`
+      }).join('')}</div>`:''}
+    <div class="row wrap center end-row">${button('begin',has?'Carry into descent':'Begin descent','blade','primary')+button('armory','Armory','shield')+button('title','Title','back')}</div>`,'medium result','title')
 }
 export function panels(g,screen,p){
   switch(screen){
+    case 'mirror':return mirror(g)
+    case 'aftermath':return aftermath(g,p)
     case 'title':return title(g)
     case 'play':return ''
     case 'pause':return pause(g)

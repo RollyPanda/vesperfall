@@ -25,8 +25,8 @@ export class HUD{
     this.root.innerHTML=`<div class="hud-fade"></div>
     <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.save.armory.level}</b></div>
       <div class="meters">${field('blood','HP')+field('vigor','STA')+field('spirit','FOCUS')}</div></div>
-    <section class="chapter"><div><span>${r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
-      <h3>${r.maze?r.name:BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
+    <section class="chapter"><div><span>${r.remnant?'ECHO DUEL':r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
+      <h3>${r.maze||r.remnant?r.name:BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
     <div id="boss"></div><div id="world-labels"></div><div id="floats"></div><div id="prompt"></div>
     <div id="arrival"></div><div id="chain"></div><div id="cue"></div>
     <div class="bottom-left">
@@ -39,7 +39,7 @@ export class HUD{
       ${action('R','skill',icon(WEAPON_ARTS[g.stats.weapon][2],28),WEAPON_ARTS[g.stats.weapon][0])}
       ${action('Q','echo',icon('echo',27),'Echo')}
     </div>
-    <div class="hotlinks">${kbd('M')} Map ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
+    <div class="hotlinks">${kbd('M')} ${r.remnant?'Moves':r.practice?'Practice':'Map'} ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
     <canvas class="radar" width="248" height="248"></canvas><div id="tutorial"></div>
     <div class="reticle" hidden></div>`
     this.el=Object.fromEntries([...this.root.querySelectorAll('[id]')].map(n=>[n.id,n]))
@@ -190,6 +190,10 @@ export class HUD{
       else if(near.goal==='battle')objective+='   ·   '+alive+' left'
       else if(near.goal==='exit'&&s.excursion.seals.length===3)prompt=kbd('F')+' Escape the Hollow Ways'
       else prompt=kbd('M')+' Map  ·  '+(s.excursion.seals.length===3?'Return to the north arch':'Find the numbered shrines')
+    }
+    if(s.name==='duel'){
+      objective=d.foes[0].enraged?'The sequence reverses':'Break the reflection'
+      if(s.cleared)objective='Echo silenced'
     }
     if(s.name==='fight')objective+=r.boss?'':'  ·  '+alive+(r.waves.length?'   /   Wave '+(s.wave+1):' left')
     if(s.name==='loot'){prompt=kbd('F')+' Open reliquary';objective='Collect your spoils'}
