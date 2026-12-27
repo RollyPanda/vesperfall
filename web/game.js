@@ -10,6 +10,7 @@ import {excursionRoom,inMaze,mayDelve} from './maze.js'
 import {tickMaze,mazeInteract} from './expedition.js'
 import * as Echo from './echo.js'
 import {Interface} from './interface.js'
+import {createHall,PracticeMeter} from './training.js'
 
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1
 const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -27,6 +28,7 @@ export class Game{
     this.ui=new Interface(this)
     this.input=new Controls(this,this.canvas)
     this.frame=this.frame.bind(this);this.next=0;this.last=0;this.bank=0;this.timeRate=1
+    this.mastery=this.save.book.mastery.slice()
     this.fps=60;this.samples=0;this.averaged=0
     this.unload=()=>{
       if(this.dirty)this.store()
@@ -48,12 +50,27 @@ export class Game{
   get run(){return this.dueling?this.duelRun:this.training?this.practiceRun:this.save.run}
   get data(){return this.engine.data}
   get mutable(){return this.dueling?!!this.stage?.ready:!this.stage||this.training||this.run?.claimed&&!inMaze(this.run)||this.stage.ready}
-  get stats(){return this.training?A.stats(this.save.armory):D.sheet(this.save)}
+  get kit(){return this.training?this.hall.kit:this.save}
+  get stats(){return this.training?D.baseSheet(this.kit,null,this.trial):D.sheet(this.save)}
+  get trial(){return this.training?this.hall.arts:null}
+  technique(w){return D.technique(this.kit,w,this.trial)}
+  setArt(w,choice){
+    if(!this.mutable||!D.selectArt(this.kit,w,choice,this.trial))return false
+    this.rebuild()
+    if(!this.training)this.store()
+    this.audio.sfx('learn')
+    return true
+  }
   get look(){
-    const arm=this.save.armory,weapon=A.equipped(arm,'weapon')
-    return {weapon:weapon.weapon,dye:this.save.settings.dye,tier:Math.min(5,weapon.rarity+Math.floor(arm.slots.weapon.rank/3))}
+    const arm=this.kit.armory,weapon=A.equipped(arm,'weapon')
+    return {weapon:weapon.weapon,dye:this.kit.settings.dye,tier:Math.min(5,weapon.rarity+Math.floor(arm.slots.weapon.rank/3))}
   }
   store(){
+    if(this.mastery)for(const [w,n] of this.save.book.mastery.entries()){
+      if(n>=D.MASTERY[1]&&this.mastery[w]<D.MASTERY[1])
+        this.ui.notify(D.MASTER_ARTS[w][0]+' unlocked  ·  Armory → Arts',5600,D.MASTER_ARTS[w][2])
+      this.mastery[w]=n
+    }
     const medals=D.medals(this.save)
     const ok=this.vault.store(this.save)
     this.dirty=!ok
@@ -88,12 +105,17 @@ export class Game{
     this.last=0;this.bank=0
   }
   title(){
-    this.training=false;this.dueling=false;this.loading=false
+    this.training=false;this.hall=null;this.dueling=false;this.loading=false
     this.view?.clear();this.input.release()
     this.stage=null;this.room=null;this.stack.length=0
     this.screen='title';this.ui.show('title');this.soundscape()
   }
   setOption(k,v){
+    if(k==='dye'&&this.training){
+      this.kit.settings.dye=v
+      this.view?.outfit(this.look)
+      return
+    }
     const o=this.save.settings
     o[k]=v
     this.audio.settings(o)
@@ -106,6 +128,11 @@ export class Game{
   }
   modify(change){
     if(!this.mutable){this.ui.notify('Clear the chamber to change equipment.');return false}
+    if(this.training){
+      if(!change(this.kit.armory))return false
+      this.rebuild()
+      return true
+    }
     const pre=D.sheet(this.save).hp
     if(!change(this.save.armory))return false
     if(this.save.run)this.save.run.hp=Math.max(1,1+(this.save.run.hp-1)/(pre-1)*(D.sheet(this.save).hp-1))
@@ -116,6 +143,7 @@ export class Game{
   rebuild(){
     if(!this.stage)return
     const s=this.stats,r=this.run
+    if(this.training)this.stage.meter=new PracticeMeter()
     this.engine.equip(s,this.training||this.dueling?s.hp:r.hp,this.training?100:r.energy,this.training?3:r.flasks)
     this.engine.read()
     this.view.outfit(this.look);this.ui.status()
@@ -128,8 +156,9 @@ export class Game{
     this.store();this.audio.sfx('start')
     return this.enter()
   }
-  practice(kind='dummy'){
+  practice(kind='dummy',ascended=this.hall?.ascended??false){
     if(this.loading)return
+    if(!this.training||this.hall.ascended!==ascended)this.hall=createHall(this.save,ascended)
     this.training=true
     this.practiceKind=kind
     this.practiceRun={depth:1,seed:7354,type:'practice',mode:'normal',flasks:3,oaths:[],energy:100,claimed:false,relics:[]}
@@ -158,6 +187,7 @@ export class Game{
       const name=dueling?'duel':room.maze?'maze':training?'practice':r.claimed?r.pending?'loot':'gates':room.type==='vault'?'puzzle':room.type==='trader'?'trader':'fight'
       this.stage={name,ready:dueling||room.maze||!r.claimed,excursion:room.maze?r.excursion:null,age:0,played:[],beat:-1,wave:0,cleared:false,ended:false,dead:false,loot:{x:0,z:room.startZ-3},
         delay:0,meteor:2.8,steps:0,hint:0,lastSafe:1}
+      if(training)this.stage.meter=new PracticeMeter()
       this.view.draw(this.data,this.stage,TICK)
       await frames()
       this.loading=false;this.resume()
@@ -284,6 +314,7 @@ export class Game{
     this.audio.sfx(sound,value,pan)
     if(this.run&&!this.training&&!this.dueling&&!this.stage.dead&&
         (this.stage.name==='fight'||this.stage.skirmish))Echo.remember(this.run,e)
+    if(e.type==='damage'&&this.training&&d.foes[e.id-1]?.kind!=='urn')this.stage.meter.hit(d.time,e.a)
     if(e.type==='damage'&&e.c)t.crit++
     if(e.type==='parry')t.parries++
     if(e.type==='evade')t.evades++
@@ -368,6 +399,7 @@ export class Game{
       }
     }
     if(s.name==='practice'){
+      s.meter.advance(d.time)
       if(d.hero.hp<d.hero.max*.23)this.engine.wasm.control(1,1000,0)
       if(d.foes.every(f=>f.hp<=0)&&!s.ended){s.ended=true;this.ui.notify('Practice complete  ·  Press F for another opponent',4200)}
     }

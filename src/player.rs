@@ -254,6 +254,13 @@ impl Sim {
             self.hero.b.dir
         }
     }
+    fn mastery_aim(&self, input: Input, weapon: usize) -> V {
+        if weapon == 0 && input.lock == 0 && input.dir.sq() > 0.05 {
+            input.dir.norm()
+        } else {
+            self.aim(input, [6., 11.5, 9.][weapon])
+        }
+    }
     fn begin(&mut self, input: Input) {
         let active = input.buttons | self.hero.buffered;
         let b = self.hero.b;
@@ -337,7 +344,11 @@ impl Sim {
         } else if active & DRINK != 0 && self.hero.flasks > 0 && b.hp < b.max {
             self.hero.b.play(Act::Drink, 0.73, 0);
         } else if active & SKILL != 0 && self.hero.skill_cd == 0. && self.hero.stamina >= 20. {
-            self.hero.b.dir = self.aim(input, 8.);
+            self.hero.b.dir = if self.perk(25) {
+                self.mastery_aim(input, w)
+            } else {
+                self.aim(input, 8.)
+            };
             self.hero.b.play(Act::Heavy, [0.69, 0.54, 0.9][w] * dt, 2);
             self.hero.b.vel = V::ZERO;
             self.hero.art = true;
@@ -450,6 +461,7 @@ impl Sim {
                         push: 6.,
                         style: 2,
                         combo: 0,
+                        strict_cover: false,
                     };
                     self.record(h);
                     if self.perk(5) {
@@ -473,6 +485,15 @@ impl Sim {
             }
             Act::Light | Act::Heavy => {
                 let heavy = a.act == Act::Heavy;
+                // Alternate arts hold their ground during windup. Starstep
+                // commits to the chosen direction even if the key is released.
+                if self.hero.art && self.perk(25) && a.elapsed < a.duration * 0.4 {
+                    if w != 0 && t < 0.36 {
+                        let facing = self.mastery_aim(input, w);
+                        self.hero.b.turn(facing, 5.);
+                    }
+                    return;
+                }
                 if t < 0.36 {
                     let art = self.hero.art;
                     let max = if art { 8.0 } else { 5.4 };
@@ -526,8 +547,11 @@ impl Sim {
             push: 1.5,
             style: 0,
             combo: c,
+            strict_cover: false,
         };
-        if art {
+        if art && self.perk(25) {
+            self.mastery_art(w, &mut h);
+        } else if art {
             h.style = 4;
             h.damage = self.stats[DAMAGE] * [2.2, 2.18, 2.9][w];
             h.range = [4.1, 4.8, 3.8][w];
@@ -596,6 +620,7 @@ impl Sim {
             push: 1.2,
             style: 0,
             combo: 0,
+            strict_cover: false,
         };
         let mut b = Body::new(pos, 1.);
         b.dir = dir;

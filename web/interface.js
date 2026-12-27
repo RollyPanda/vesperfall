@@ -40,7 +40,7 @@ export class Interface {
         const text=await file.text(),check=decode(text)
         if(!check)throw Error()
         this.confirm('Import character?','Replace this character with a level '+check.save.armory.level+' character? The imported checkpoint will become your current save.',()=>{
-          g.save=g.vault.take(text)
+          g.save=g.vault.take(text);g.mastery=g.save.book.mastery.slice()
           g.audio.settings(g.save.settings)
           if(g.view)g.view.options=g.save.settings
           g.title();this.notify(g.vault.warning||'Save imported',g.vault.warning?9000:2700)
@@ -92,7 +92,8 @@ export class Interface {
         break
       case 'begin':case 'retry':g.newRun();break
       case 'continue':g.enter();break
-      case 'spar':g.practice(id);break
+      case 'tier':p.ascended=id==='max';this.refresh();break
+      case 'spar':g.practice(id,p.ascended??g.hall?.ascended??false);break
       case 'practice':case 'armory':case 'options':case 'journal':case 'help':
       case 'map':case 'custom':case 'credits':g.panel(a);break
       case 'page':p.page=id;this.refresh();break

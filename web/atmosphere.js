@@ -100,21 +100,20 @@ const down=`varying vec2 tex;
     float intensity=dot(rgb,vec3(.3,.57,.13));
     gl_FragColor=vec4(min(vec3(8.),rgb)*mix(1.,smoothstep(.59,1.46,intensity),extract),1.);
   }`
-const compose=`varying vec2 tex;
-  uniform sampler2D colorTex,blurA,blurB,blurC;
+// Glow and shafts only read the downsampled light pyramid. Balanced
+// evaluates them at half width and height. Shading, filmic mapping,
+// damage cues and grain always run at full display resolution.
+const illumination=`uniform sampler2D blurA,blurB,blurC;
   uniform vec2 px,lightCenter;
-  uniform float time,hit,low,shaft;
-  // Nine samples approximate the wider footprint of the radiance pyramid.
+  uniform float shaft;
+  // Five taps approximate the wider footprint of the radiance pyramid.
   vec3 soft(sampler2D src,vec2 d){
     vec3 c=texture2D(src,tex).rgb*.25;
     c+=(texture2D(src,tex+d).rgb+texture2D(src,tex-d).rgb+
       texture2D(src,tex+vec2(d.x,-d.y)).rgb+texture2D(src,tex-vec2(d.x,-d.y)).rgb)*.1875;
     return c;
   }
-  void main(){
-    vec3 hdr=texture2D(colorTex,tex).rgb;
-    vec2 delta=(tex-.5)*vec2(.91,1.1);
-    float vig=dot(delta,delta);
+  vec3 lighting(){
     vec3 bloom=soft(blurA,px*2.)*.25+soft(blurB,px*5.)*.41+soft(blurC,px*10.)*.63;
     if(shaft>.01){
       vec2 d=(lightCenter-tex)*.033;
@@ -122,6 +121,28 @@ const compose=`varying vec2 tex;
       for(int i=1;i<=12;i++) ray+=texture2D(blurB,tex+d*float(i)).rgb;
       bloom+=ray*(.016*shaft);
     }
+    return bloom;
+  }`
+const gather=`varying vec2 tex;
+  ${illumination}
+  void main(){gl_FragColor=vec4(lighting(),1.);}`
+const compose=`varying vec2 tex;
+  uniform sampler2D colorTex;
+  uniform float time,hit,low;
+  #ifdef LIGHT_FIELD
+    uniform sampler2D glowTex;
+  #else
+    ${illumination}
+  #endif
+  void main(){
+    vec3 hdr=texture2D(colorTex,tex).rgb;
+    vec2 delta=(tex-.5)*vec2(.91,1.1);
+    float vig=dot(delta,delta);
+    #ifdef LIGHT_FIELD
+      vec3 bloom=texture2D(glowTex,tex).rgb;
+    #else
+      vec3 bloom=lighting();
+    #endif
     hdr+=bloom*.39;
     hdr*=1.07-smoothstep(.04,.56,vig)*.38;
     hdr+=vec3(1.5,.029,.007)*max(0.,vig-.035)*(hit*2.7+low*(.58+.18*sin(time*4.)));
@@ -156,6 +177,12 @@ export class Atmosphere{
       vertexShader:vertex,fragmentShader:down,depthTest:false,depthWrite:false})
     this.end=new T.ShaderMaterial({uniforms:{colorTex:{value:null},blurA:{value:null},blurB:{value:null},blurC:{value:null},
       lightCenter:{value:new T.Vector2()},px:{value:new T.Vector2()},time:{value:0},hit:{value:0},low:{value:0},shaft:{value:0}},
+      vertexShader:vertex,fragmentShader:compose,depthTest:false,depthWrite:false})
+    const shared=this.end.uniforms
+    shared.glowTex={value:null}
+    this.gather=new T.ShaderMaterial({uniforms:shared,vertexShader:vertex,
+      fragmentShader:gather,depthTest:false,depthWrite:false})
+    this.balanced=new T.ShaderMaterial({uniforms:shared,defines:{LIGHT_FIELD:1},
       vertexShader:vertex,fragmentShader:compose,depthTest:false,depthWrite:false})
     this.mesh=new T.Mesh(this.plane,this.blur)
     this.mesh.frustumCulled=false
@@ -206,7 +233,22 @@ export class Atmosphere{
     if(quality>0&&this.ext&&!this.env)this.env=reflectionMap()
     this.scene.environment=quality>0&&this.env?this.env:null
     this.scene.environmentIntensity=this.interior?.16:.28
-    if(!this.hdr)return
+    if(!this.hdr||quality!==1){
+      this.lightField?.dispose();this.lightField=null
+      this.end.uniforms.glowTex.value=null
+    }
+    if(!this.hdr){
+      this.main?.dispose();this.main=null
+      for(const target of this.bloom)target.dispose()
+      this.bloom=[]
+      for(const name of ['colorTex','blurA','blurB','blurC'])this.end.uniforms[name].value=null
+      return
+    }
+    if(quality===1){
+      this.lightField??=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+      this.lightField.setSize(Math.max(1,w>>1),Math.max(1,h>>1))
+      this.end.uniforms.glowTex.value=this.lightField.texture
+    }
     if(!this.main){
       this.main=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:true})
       this.bloom=[0,1,2].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}))
@@ -248,7 +290,12 @@ export class Atmosphere{
     c.time.value=t;c.hit.value=pain;c.low.value=Math.max(0,1-b.hp/b.max*3)
     c.lightCenter.value.set(.5+.5*pt.x,.5+.5*pt.y)
     c.shaft.value=pt.z<1?Math.max(0,1-Math.abs(pt.x))*.9:0
-    this.mesh.material=this.end
+    if(this.lightField){
+      r.setRenderTarget(this.lightField)
+      this.mesh.material=this.gather
+      r.render(this.mesh,this.cam)
+      this.mesh.material=this.balanced
+    }else this.mesh.material=this.end
     r.setRenderTarget(null)
     r.render(this.mesh,this.cam)
     r.info.autoReset=saveAuto
@@ -256,6 +303,7 @@ export class Atmosphere{
   dispose(){
     this.main?.dispose();for(const b of this.bloom)b.dispose()
     this.sky.dispose();this.light.shadow.dispose();this.plane.dispose();this.blur.dispose();this.end.dispose()
+    this.gather.dispose();this.balanced.dispose();this.lightField?.dispose()
     this.env?.dispose()
   }
 }

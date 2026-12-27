@@ -1,6 +1,6 @@
 import {cellCenter,where,blocked,mayDelve,seals} from './maze.js'
 import {art,icon,kbd,insignia,label,num} from './glyphs.js'
-import {BIOMES,ENEMIES,WEAPON_ARTS,distance,ROUTES,routeName} from './descent.js'
+import {BIOMES,ENEMIES,distance,ROUTES,routeName} from './descent.js'
 import {worldPalette} from './world.js'
 import {toneWords} from './props.js'
 import {points} from './armory.js'
@@ -22,11 +22,12 @@ export class HUD{
     const g=this.g,r=g.room
     if(!r)return
     this.labels.clear();this.pops=[]
+    const technique=g.technique(g.stats.weapon)
     this.root.innerHTML=`<div class="hud-fade"></div>
-    <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.save.armory.level}</b></div>
+    <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.kit.armory.level}</b></div>
       <div class="meters">${field('blood','HP')+field('vigor','STA')+field('spirit','FOCUS')}</div></div>
     <section class="chapter"><div><span>${r.remnant?'ECHO DUEL':r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
-      <h3>${r.maze||r.remnant?r.name:BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
+      <h3>${r.maze||r.remnant||r.practice?r.name:BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
     <div id="boss"></div><div id="world-labels"></div><div id="floats"></div><div id="prompt"></div>
     <div id="arrival"></div><div id="chain"></div><div id="cue"></div>
     <div class="bottom-left">
@@ -36,7 +37,7 @@ export class HUD{
     <div class="hotbar">
       ${action('Space','dodge',icon('dodge',26),'Roll')}
       ${action('E','leap',icon('leap',28),'Skyfall')}
-      ${action('R','skill',icon(WEAPON_ARTS[g.stats.weapon][2],28),WEAPON_ARTS[g.stats.weapon][0])}
+      ${action('R','skill',icon(technique[2],28),technique[0])}
       ${action('Q','echo',icon('echo',27),'Echo')}
     </div>
     <div class="hotlinks">${kbd('M')} ${r.remnant?'Moves':r.practice?'Practice':'Map'} ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
@@ -52,10 +53,10 @@ export class HUD{
   status(){
     if(!this.el||!this.g.room)return
     this.stats=this.g.stats
-    const n=points(this.g.save.armory)
+    const n=points(this.g.kit.armory)
     setText(this.el.unspent,n?'+'+n:'')
     setText(this.el['potion-heal'],'Restores '+num(this.stats.flask)+' HP')
-    setText(this.el.lv,this.g.save.armory.level)
+    setText(this.el.lv,this.g.kit.armory.level)
   }
   intro(text,sub){
     if(!this.el)return
@@ -203,7 +204,11 @@ export class HUD{
       prompt=kbd('F')+(i<0?' Choose your route':' Travel to '+routeName(r.gates[i].type,r.depth+1))
       objective=mayDelve(g.run)?'M  ·  Hidden passage found':'Enter a gate'
     }
-    if(s.name==='practice')prompt=kbd('F')+' Change opponent'
+    if(s.name==='practice'){
+      const m=s.meter
+      objective=m.hits?m.total+' damage  ·  '+m.rate.toFixed(1)+' DPS (5s)':'Try a weapon art with R'
+      prompt=kbd('F')+' Training report'
+    }
     if(s.name==='puzzle'){
       const ix=r.sequence[s.cue]
       prompt=s.cue<3?'Remember the chimes  ·  '+(ix!=null?toneWords[ix]:'Listen'):

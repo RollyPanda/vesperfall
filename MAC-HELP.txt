@@ -16,6 +16,10 @@ Charge K for a heavy attack, tap Shift before impact to parry, or roll through
 violet attacks with Space. E leaps, R performs your weapon art, and Q summons
 a double at full focus. Press C to drink a flask.
 
+After 12 kills with a weapon, press I and open Arts to switch to its new
+technique. For a preview, choose a sparring partner in the Training hall
+and try all six arts. Practice art selections reset when you leave the hall.
+
 Press F to collect loot, I for gear and T for talents. M opens the map. Check
 it after the second chamber for an optional expedition. Esc pauses the game.
 
@@ -23,9 +27,10 @@ Keeping your progress
 
 Vesperfall saves a checkpoint in every room and keeps progress between
 clears. A reload during a fight restarts the current encounter. A victory in
-the Hollow Ways creates a checkpoint inside the maze. The game alternates between two copies in your browser's localStorage
-so the previous checkpoint survives a failed save. Clearing browser data
-or closing a private window can erase both copies.
+the Hollow Ways creates a checkpoint inside the maze. The game alternates
+between two copies in your browser so the previous checkpoint survives a
+failed save. Clearing browser data or closing a private window can erase
+both copies.
 
 Use the same browser profile, file location and launch method each time.
 Browser security keeps the file and the local server in separate storage.

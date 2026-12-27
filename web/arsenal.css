@@ -117,3 +117,41 @@ p.read-only{color:#ffcc88;font-size:.92rem}
  .kit-list,.arsenal-grid .detail{margin:1rem 0}
  .sheet{grid-template-columns:1fr}
 }
+
+.art-intro{display:flex;justify-content:space-between;align-items:baseline;gap:1.4rem;margin:1.5rem 0 1rem}
+.art-intro h3{white-space:nowrap}
+.art-intro p{font-size:.94rem;color:#c5d0da}
+.techniques{display:grid;gap:.9rem}
+.technique-row{display:grid;grid-template-columns:1fr 1.76fr 1.76fr;gap:.85rem}
+.technique-row h4{font-size:1.02rem;line-height:1.28;margin:.25rem 0}
+.technique-weapon{display:flex;align-items:center;gap:1rem;padding:.75rem}
+.technique-weapon .art{width:clamp(52px,5vw,82px);flex-shrink:0}
+.technique-weapon .label{font-size:.71rem;color:var(--ice);line-height:1.2}
+.current .technique-weapon .label,.current .technique-weapon h4{color:var(--gold)}
+.technique{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1rem;padding:1.05rem;text-align:left;align-items:center;
+ background:linear-gradient(115deg,#233445,#121e2b);border:1px solid #6b8b9b69;min-height:clamp(90px,14.8vh,150px);border-radius:3px}
+.technique:disabled{opacity:1;cursor:default}
+.technique small,.technique-weapon small{display:block;font-size:.91rem;line-height:1.38;color:#b9cad5}
+.technique .sig{color:#a3d5e3}
+.technique>svg{opacity:.87}
+.technique.selected{border-color:var(--gold);color:var(--gold);background:linear-gradient(115deg,#50402875,#1d202c)}
+.technique.selected .sig,.technique.selected h4{color:#ffe5ab}
+.technique.sealed{color:#98a4bc;background:#101c2c;border-color:#5266726e}
+.technique.sealed h4,.technique.sealed .sig{color:#b4a8cf}
+.technique:enabled:hover{border-color:var(--ice);color:var(--ice);background-color:#182a3d}
+.art-foot{margin-top:1.2rem;gap:1rem}
+@media(max-width:960px){
+ .technique-row{grid-template-columns:1fr 2fr 2fr;gap:.57rem}
+ .technique-weapon,.technique{gap:.5rem;padding:.69rem}
+ .technique-weapon .art{width:42px}
+ .art-intro{display:block}
+ .technique .sig{display:none}
+ .technique{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:720px){
+ .technique-row{grid-template-columns:1fr 1fr}
+ .technique-weapon{grid-column:1/-1}
+ .technique-weapon .label{display:inline}
+ .technique-weapon h4{display:inline;margin-left:.6rem}
+ .equip-header .tabs{flex-wrap:wrap}
+}

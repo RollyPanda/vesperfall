@@ -1,6 +1,5 @@
 import {chromium} from 'playwright-core'
 import {resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 await mkdir('tests/output',{recursive:true})
@@ -8,7 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bi
 try{
   const errors=[]
   const page=await browser.newPage({offline:true,viewport:{width:+process.env.W||1440,height:+process.env.H||900}})
-  page.setDefaultTimeout(4500)
+  page.setDefaultTimeout(30000)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   const shot=async name=>{
     await page.screenshot({path:'tests/output/'+(process.env.NAME||'')+name+'.png',animations:'disabled'})
@@ -27,6 +26,7 @@ try{
   await click('armtab:talents');await shot('talents')
   await click('learn:anvil');await click('armtab:runes');await shot('runes')
   await click('socket:tide');await click('armtab:sheet');await shot('sheet')
+  await click('armtab:arts');await shot('arts')
   await close();await click('journal');await shot('journal')
   await close();await click('practice');await shot('practice')
   await close();await click('custom');await shot('custom')

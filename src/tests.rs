@@ -878,3 +878,297 @@ fn a_duelists_interrupted_windup_never_lands() {
     assert_eq!(g.foes[0].poise, g.foes[0].poise_max);
     assert_eq!(g.hero.b.hp, g.hero.b.max);
 }
+
+fn mastery(weapon: usize) -> Sim {
+    let mut g = arena();
+    g.stats[0] = weapon as f32;
+    g.perks = 1 << 25;
+    g
+}
+
+fn finish_art(g: &mut Sim) {
+    rest(g);
+    until(g, 0, |s| s.shots.is_empty() && s.zones.is_empty());
+}
+
+#[test]
+fn starstep_steers_through_threats_then_detonates_at_departure() {
+    for lock in [0, 1] {
+        let mut g = mastery(0);
+        g.spawn(DUMMY, V::NORTH * 1.5, 1., 1., false);
+        let side = v(1., 0.);
+        g.spawn(DUMMY, side * 1.5, 1., 1., false);
+        g.step(Input {
+            dir: side,
+            lock,
+            ..input(SKILL)
+        });
+        // Releasing movement after pressing R preserves the chosen line.
+        until(&mut g, 0, |s| !s.history.is_empty());
+        let heading = if lock == 0 { side } else { V::NORTH };
+        let end = heading * 4.8;
+        assert!((g.hero.b.p - end).len() < 1e-4);
+        assert_eq!(g.history[0].p, end * 0.5);
+        assert_eq!(g.zones.len(), 1);
+        assert_eq!(g.zones[0].pos, V::ZERO);
+        assert_eq!(g.zones[0].delay, 0.39);
+        let target = if lock == 0 { 2 } else { 1 };
+        assert!(events(&g, Fx::Damage).any(|e| e.id == target && e.b == 4.));
+        assert_eq!(events(&g, Fx::Damage).filter(|e| e.b == 3.).count(), 0);
+        finish_art(&mut g);
+        assert_eq!(events(&g, Fx::Damage).filter(|e| e.b == 3.).count(), 2);
+        assert_eq!(count(&g, Fx::Swing), 1);
+        assert_eq!(count(&g, Fx::Chain), 1);
+    }
+}
+
+#[test]
+fn starstep_clips_the_entire_path_and_can_leave_cover() {
+    let mut g = mastery(0);
+    // Off-center pillar whose far face is well short of the blink endpoint.
+    let column = Obstacle {
+        p: v(0.68, -2.3),
+        r: 0.53,
+    };
+    g.objects.push(column);
+    g.step(input(SKILL));
+    rest(&mut g);
+    assert!(g.hero.b.p.z > -2.3);
+    assert!(((g.hero.b.p - column.p).len() - column.r - HERO_RADIUS).abs() < 0.002);
+    g.hero.skill_cd = 0.;
+    g.step(Input {
+        aim: -V::NORTH,
+        ..input(SKILL)
+    });
+    rest(&mut g);
+    assert!(g.hero.b.p.z > 2.6);
+
+    for i in 0..72 {
+        let mut g = mastery(0);
+        let dir = V::NORTH.rot(i as f32 * std::f32::consts::TAU / 72.);
+        let p = v(dir.x * 11., dir.z * 13.);
+        g.hero.b.p = p;
+        g.step(Input {
+            aim: dir,
+            ..input(SKILL)
+        });
+        rest(&mut g);
+        let end = g.hero.b.p;
+        assert!(end.x.abs() <= g.bounds.x - HERO_RADIUS && end.z.abs() <= g.bounds.z - HERO_RADIUS);
+        assert!((end - p).dot(dir.side()).abs() < 0.001);
+        assert!((end - p).len() <= 4.801);
+    }
+}
+
+#[test]
+fn prism_fan_pierces_rows_without_a_fivefold_point_blank_hit() {
+    let mut g = mastery(1);
+    for p in [
+        V::NORTH,
+        V::NORTH * 6.,
+        V::NORTH * 10.75,
+        V::NORTH.rot(-0.48) * 8.,
+        V::NORTH.rot(0.48) * 8.,
+    ] {
+        g.spawn(DUMMY, p, 1., 1., false);
+    }
+    g.step(input(SKILL));
+    until(&mut g, 0, |s| !s.history.is_empty());
+    assert_eq!(g.hero.b.p, V::ZERO);
+    assert_eq!(g.shots.len(), 5);
+    assert!(g
+        .shots
+        .iter()
+        .all(|s| s.kind == Bolt::Wave && s.volley == g.shots[0].id));
+    assert!(g.foes[0].mark > 5.9);
+    finish_art(&mut g);
+    assert_eq!(count(&g, Fx::Shot), 5);
+    for id in 1..=5 {
+        assert_eq!(
+            events(&g, Fx::Damage)
+                .filter(|e| e.id == id && e.b == 3.)
+                .count(),
+            1
+        );
+    }
+    assert_eq!(count(&g, Fx::Damage), 6);
+    assert_eq!(count(&g, Fx::Mark), 1);
+    let close: f32 = events(&g, Fx::Damage)
+        .filter(|e| e.id == 1)
+        .map(|e| e.a)
+        .sum();
+    assert_eq!(close, 48., "comparable to a 2.18x Star Needle");
+}
+
+#[test]
+fn filling_the_projectile_pool_does_not_reclassify_earlier_waves() {
+    for count in [126, 127, 128] {
+        let mut g = mastery(1);
+        g.start_lock = 3.;
+        for _ in 0..count {
+            g.shoot(Bolt::Wave, 0, V::ZERO, V::NORTH, 6., 12.)
+        }
+        g.step(input(SKILL));
+        until(&mut g, 0, |s| !s.history.is_empty());
+        assert_eq!(g.shots.len(), 128);
+        assert!(g.shots[..count]
+            .iter()
+            .all(|s| s.volley == 0 && s.size == 0.85));
+        assert!(g.shots[count..]
+            .iter()
+            .all(|s| s.volley != 0 && s.size == 0.48));
+        if count < 128 {
+            assert_eq!(g.shots[count].dir, V::NORTH);
+        }
+    }
+}
+
+#[test]
+fn faultline_places_four_timed_bursts_and_breaks_posture_along_the_line() {
+    let mut g = mastery(2);
+    for d in [2.9, 8.4] {
+        g.spawn(DUMMY, V::NORTH * d, 1., 1., false);
+    }
+    g.step(input(SKILL));
+    until(&mut g, 0, |s| !s.history.is_empty());
+    assert_eq!(g.hero.b.p, V::ZERO);
+    assert_eq!(g.zones.len(), 4);
+    assert_eq!(count(&g, Fx::Damage), 1);
+    assert_eq!(g.foes[0].poise, 14.);
+    for (i, z) in g.zones.iter().enumerate() {
+        assert_eq!(z.kind, Area::Shards);
+        assert_eq!(z.pos, V::NORTH * [1.8, 4., 6.2, 8.4][i]);
+        assert!((z.delay - [0.17, 0.33, 0.49, 0.65][i]).abs() < 1e-5);
+    }
+    finish_art(&mut g);
+    assert_eq!(count(&g, Fx::Burst), 4);
+    assert_eq!(count(&g, Fx::Shatter), 1);
+    assert_eq!(events(&g, Fx::Damage).filter(|e| e.id == 1).count(), 3);
+    assert_eq!(events(&g, Fx::Damage).filter(|e| e.id == 2).count(), 1);
+}
+
+#[test]
+fn mastery_arts_and_delayed_hits_stop_at_walls_and_pillars() {
+    use crate::maze::Wall;
+    for weapon in 0..3 {
+        for pillar in [true, false] {
+            let mut g = mastery(weapon);
+            if pillar {
+                g.objects.push(Obstacle {
+                    p: v(0., -2.4),
+                    r: 0.25,
+                });
+            } else {
+                g.maze.walls.push(Wall {
+                    p: v(0., -2.4),
+                    half: v(8., 0.06),
+                });
+            }
+            g.spawn(DUMMY, V::NORTH * 3.15, 1., 1., false);
+            g.step(input(SKILL));
+            until(&mut g, 0, |s| !s.history.is_empty());
+            if weapon == 2 {
+                assert_eq!(g.zones.len(), 1)
+            }
+            // Changing loadout after impact cannot let the delayed attack
+            // inherit the standard sword's more forgiving edge tolerance.
+            g.perks = 0;
+            finish_art(&mut g);
+            assert!(g.hero.b.p.z > -2.4 + HERO_RADIUS);
+            assert_eq!(count(&g, Fx::Damage), 0, "weapon {weapon}, pillar {pillar}");
+            assert_eq!(count(&g, Fx::Mark), 0);
+        }
+    }
+    let mut g = mastery(2);
+    g.hero.b.p = v(0., -10.);
+    g.step(input(SKILL));
+    until(&mut g, 0, |s| !s.history.is_empty());
+    assert_eq!(g.zones.len(), 2);
+    assert!(g.zones.iter().all(|z| z.pos.z.abs() < g.bounds.z));
+}
+
+#[test]
+fn mastery_arts_obey_existing_cost_timing_and_replay_rules() {
+    for weapon in 0..3 {
+        for haste in [0., 14., 32., 46.] {
+            let mut g = mastery(weapon);
+            g.stats[HASTE] = haste;
+            g.hero.stamina = 19.;
+            g.stats[REGEN] = 0.;
+            g.step(input(SKILL));
+            assert_eq!(g.hero.skill_cd, 0.);
+            assert_eq!(count(&g, Fx::Skill), 0);
+            g.step(input(0));
+            g.hero.stamina = 100.;
+            g.step(input(SKILL));
+            assert_eq!(g.hero.skill_cd, [7.5, 6.5, 8.][weapon]);
+            assert_eq!(g.hero.b.anim.act, Act::Heavy);
+            for _ in 0..140 {
+                g.step(input(SKILL));
+            }
+            assert_eq!(count(&g, Fx::Skill), 1);
+            assert_eq!(g.hero.stamina, 80.);
+            assert_eq!(g.history.len(), 1);
+            assert_eq!(g.history[0].style, 4);
+            assert_eq!(g.history[0].combo, 2);
+            assert!(g.shots.is_empty() && g.zones.is_empty());
+            g.events.clear();
+            g.hero.focus = 100.;
+            g.perks |= (1 << 7) | (1 << 17);
+            g.step(input(ECHO));
+            until(&mut g, 0, |s| s.ghost.is_none());
+            assert_eq!(count(&g, Fx::Swing), 6);
+            assert!(events(&g, Fx::Swing).all(|e| e.id == 99 && e.c == 18.));
+            // Twin Moons waves still fire once per replayed swing. The
+            // alternate art's travel, fields and volley do not repeat.
+            assert_eq!(count(&g, Fx::Shot), 6);
+            assert!(g.zones.is_empty());
+            assert_eq!(g.history.len(), 1);
+        }
+    }
+}
+
+#[test]
+fn mastery_windups_match_base_arts_across_attack_speeds() {
+    for weapon in 0..3 {
+        for haste in 0..=46 {
+            let impact = |mastered: bool| {
+                let mut g = mastery(weapon);
+                if !mastered {
+                    g.perks = 0;
+                }
+                g.stats[HASTE] = haste as f32;
+                until(&mut g, SKILL, |s| !s.history.is_empty());
+                let t = g.time;
+                rest(&mut g);
+                assert_eq!(g.history.len(), 1);
+                (t, g.time)
+            };
+            assert_eq!(impact(true), impact(false), "weapon {weapon} haste {haste}");
+        }
+    }
+}
+
+#[test]
+fn holding_the_art_button_recasts_once_per_cooldown() {
+    for weapon in 0..3 {
+        let mut g = mastery(weapon);
+        g.stats[REGEN] = 0.;
+        g.hero.stamina = 100.;
+        let mut previous = None;
+        for cast in 1..=3 {
+            until(&mut g, SKILL, |s| s.history.len() == cast);
+            assert_eq!(count(&g, Fx::Skill), cast);
+            assert_eq!(g.hero.stamina, 100. - cast as f32 * 20.);
+            if let Some(t) = previous {
+                let elapsed: f32 = g.time - t;
+                assert!((elapsed - [7.5, 6.5, 8.][weapon]).abs() < 2. * DT);
+            }
+            previous = Some(g.time);
+        }
+        finish_art(&mut g);
+        assert_eq!(count(&g, Fx::Swing), 3);
+        assert_eq!(count(&g, Fx::Shot), [0, 15, 0][weapon]);
+        assert_eq!(count(&g, Fx::Burst), [3, 15, 12][weapon]);
+    }
+}

@@ -284,6 +284,7 @@ pub struct Hit {
     pub push: f32,
     pub style: u8,
     pub combo: u8,
+    pub strict_cover: bool,
 }
 #[derive(Clone, Copy)]
 pub struct Ghost {
@@ -317,6 +318,8 @@ pub struct Shot {
     pub size: f32,
     pub power: f32,
     pub touched: u64,
+    // Zero for independent shots. Internal state, never part of the wire snapshot.
+    pub volley: u32,
 }
 impl Shot {
     pub fn friendly(&self) -> bool {
@@ -345,6 +348,7 @@ pub struct Zone {
     pub power: f32,
     pub delay: f32,
     pub timer: f32,
+    pub strict_cover: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

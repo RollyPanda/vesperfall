@@ -81,7 +81,7 @@ function help(g,p){
       ['Shift / L','Hold to guard. Raise your guard just before impact to parry. Follow up with a strike for a riposte.'],
       ['Space','Roll in your movement direction. Roll through violet attacks, which pierce guard.'],
       ['E','Leap toward a target and slam down with an area attack.'],
-      ['R','Weapon art. Your sword spins twice, glaive marks enemies, and greatblade crushes posture.'],
+      ['R','Weapon art. Each weapon has two techniques. Unlock the second with 12 kills or try it free in the Training hall.'],
       ['Q','Echo. Fill focus with hits and parries. Your double repeats your last four attacks.'],
       ['C','Drink a flask. A hit can interrupt you. Boss victories replenish flasks.']
     ]):page==='move'?keyList([
@@ -214,6 +214,20 @@ function aftermath(g,p){
       }).join('')}</div>`:''}
     <div class="row wrap center end-row">${button('begin',has?'Carry into descent':'Begin descent','blade','primary')+button('armory','Armory','shield')+button('title','Title','back')}</div>`,'medium result','title')
 }
+function practice(g,p){
+  const ascended=p.ascended??g.hall?.ascended??false
+  const tier=(id,name,on)=>button('tier:'+id,name,'',on?'chosen':'')
+  const m=g.stage?.meter
+  const report=m?tally([['Damage',m.total],['Best hit',m.peak],['Best 5s DPS',m.best.toFixed(1)],['Hits',m.hits],['Parries',g.tally.parries]]):''
+  const desc=ascended?'Level 18 with every rune at full power and all five forge slots at +12. Spend points in Talents to try a build.':
+    'Practice with a copy of your gear. Press I to try all six weapon arts. Changes here stay in the hall.'
+  const opponents=['dummy','guard','archer','duelist','maul','seer','hound','abbot','widow','regent']
+  return part('Hall of Measures','Training hall',`${report}
+    <div class="setting"><b>Practice build</b><div class="selects">${tier('own','My gear',!ascended)}${tier('max','Ascended',ascended)}</div></div>
+    <p>${desc}</p><h4>Choose a sparring partner</h4>
+    <div class="opponents">${opponents.map(k=>button('spar:'+k,D.ENEMIES[k][0].split(',')[0],D.BOSSES.includes(k)?'crown':'blade','compact')).join('')}</div>
+    <p class="dim">${g.training?'Starting a new round resets the report. Changing builds resets your practice gear.':'Your real character, silver and descent are safe.'}</p>`,'medium')
+}
 export function panels(g,screen,p){
   switch(screen){
     case 'mirror':return mirror(g)
@@ -221,8 +235,8 @@ export function panels(g,screen,p){
     case 'title':return title(g)
     case 'play':return ''
     case 'pause':return pause(g)
-    case 'practice':return part('Hall of Measures','Training hall',`<p>Try your gear with full focus. Practice leaves your descent and loot untouched.</p><div class="opponents">${['dummy','guard','archer','duelist','maul','seer','hound','abbot','widow','regent'].map(k=>button('spar:'+k,D.ENEMIES[k][0].split(',')[0],D.BOSSES.includes(k)?'crown':'blade','compact')).join('')}</div>`,'medium')
-    case 'armory':return part('Permanent progression','Armory',arsenal(g,p),'armory-panel')
+    case 'practice':return practice(g,p)
+    case 'armory':return part(g.training?(g.hall.ascended?'Ascended practice':'Training hall')+'  ·  Temporary build':'Permanent progression','Armory',arsenal(g,p),'armory-panel')
     case 'options':return settings(g,p)
     case 'help':return help(g,p)
     case 'custom':return custom(g,p)

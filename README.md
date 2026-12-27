@@ -32,9 +32,21 @@ Use a regular window and the same launch method. Browsers store local files and 
 
 **Options → Play** offers Story, Normal and Nightmare. **Options → Graphics** includes a Performance mode for lower-power machines. A standard gamepad supports combat. Use keyboard or mouse for menus.
 
+## Choose a weapon art
+
+Open **Armory → Arts** and select a technique for each weapon. Press **R** in combat. Your second technique unlocks after 12 kills with that weapon. Select a new one before fighting or once the room is clear. Each weapon remembers its own choice.
+
+| Weapon | Starting art | Mastery art |
+| --- | --- | --- |
+| Sword | **Crosswind** cuts twice around you. | **Starstep** cuts through a group and leaves a delayed burst at your starting point. Unlock your target to steer with WASD. |
+| Glaive | **Star Needle** closes distance and marks enemies. | **Prism Fan** marks nearby enemies and sends five piercing waves across the room. Spread the waves across a group. |
+| Greatblade | **Earthsplitter** breaks posture in close combat. | **Faultline** staggers nearby enemies and sends four eruptions down a lane. Line enemies up against an open stretch of floor. |
+
+Try all six in the **Training hall**. Pick a sparring partner, press **I**, switch to **Arts**, then press **Esc** to return. All practice equipment is temporary. Select **Ascended** for level 18 talents, fully tempered gear and maxed runes. Press **F** to see the damage report or change opponents.
+
 ## What persists
 
-Gear, silver, forge ranks, runes, mastery, talents, equipment locks, dyes and discoveries survive defeat. Your route, current vitals and bound relics belong to one descent. Reloading during combat returns you to the chamber checkpoint. Beating a patrol or restoring a seal in the Hollow Ways creates a checkpoint there. Opening a chest twice cannot reroll its contents.
+Gear, silver, forge ranks, runes, weapon arts, mastery, talents, equipment locks, dyes and discoveries survive defeat. Your route, current vitals and bound relics belong to one descent. Reloading during combat returns you to the chamber checkpoint. Beating a patrol or restoring a seal in the Hollow Ways creates a checkpoint there. Opening a chest twice cannot reroll its contents.
 
 The browser stores two alternating, checksummed snapshots. If one fails validation, the game tries the previous revision. A tab that detects newer progress stops writing and offers recovery instructions. Keep a separate exported save. Clearing local data removes both snapshots.
 
@@ -64,12 +76,17 @@ node tests/release.mjs
 node tests/integration.mjs
 node tests/ways.mjs
 node tests/duel.mjs
+node tests/arts.mjs
+node tests/campaign.mjs
+node tests/postfx.mjs
 node tests/menu.mjs
 node tests/audio-browser.mjs
 node tests/descent-bots.mjs 4
 ```
 
 Browser tests use Playwright Core with an installed Chromium. Set `CHROME` to the executable path if it differs from `/usr/bin/chromium`. The two local server checks use port 8137 sequentially. The release smoke test operates the actual production build. Other browser scenarios use a separate `dist/Test.html` with a controllable clock. The test build is excluded from the Mac ZIP.
+
+The campaign test uses a fixed clock and a simulated player to win the 12 chambers through normal combat and menu choices. For a render-only preview, run `node tools/footage.mjs` and then `node tools/preview.mjs`. The second command uses FFmpeg, ffprobe and the game's Web Audio instruments to generate `../Vesperfall-Gameplay.mp4`. Rendering may be slow on software graphics.
 
 ## Code map
 

@@ -338,6 +338,7 @@ impl Sim {
     }
     pub fn strike(&mut self, h: Hit, ghost: bool) -> usize {
         let mut count = 0;
+        let clearance = if h.strict_cover { 0. } else { -0.12 };
         for i in 0..self.foes.len() {
             let f = self.foes[i];
             if !f.alive() {
@@ -353,7 +354,7 @@ impl Sim {
             {
                 continue;
             }
-            if self.intercept(h.p, f.b.p, -0.12) {
+            if self.intercept(h.p, f.b.p, clearance) {
                 continue;
             }
             let style = if ghost { 3 } else { h.style };
@@ -413,6 +414,7 @@ impl Sim {
             size,
             power,
             touched: 0,
+            volley: 0,
         });
         self.fx(Fx::Shot, origin, pos, dir, kind as u8 as f32, 0., 0.);
     }
@@ -445,12 +447,24 @@ impl Sim {
                     if !f.alive() || s.touched & (1 << j) != 0 {
                         continue;
                     }
-                    if (f.b.p - s.pos).sq() < (s.size + f.radius + 0.12).powi(2) {
+                    if (f.b.p - s.pos).sq() < (s.size + f.radius + 0.12).powi(2)
+                        && (s.volley == 0 || !self.intercept(s.pos, f.b.p, 0.))
+                    {
                         self.damage_foe(j, s.power, 28., s.dir, 2., 3);
                         s.touched |= 1 << j;
                         if s.kind != Bolt::Wave {
                             spent = true;
                             break;
+                        }
+                    }
+                }
+                // Five independent piercing paths, one damage budget per foe.
+                // Propagate only fresh contacts, including to waves already
+                // advanced in this tick. Shot order changes on swap_remove.
+                if s.volley != 0 && s.touched != self.shots[idx].touched {
+                    for other in &mut self.shots {
+                        if other.volley == s.volley {
+                            other.touched |= s.touched;
                         }
                     }
                 }
@@ -496,6 +510,7 @@ impl Sim {
             power,
             delay,
             timer: delay,
+            strict_cover: false,
         });
     }
     fn update_zones(&mut self) {
@@ -528,6 +543,7 @@ impl Sim {
                             push: 3.,
                             style: 3,
                             combo: 0,
+                            strict_cover: a.strict_cover,
                         },
                         true,
                     );

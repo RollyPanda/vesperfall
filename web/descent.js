@@ -106,6 +106,11 @@ export const WEAPON_ARTS=[
   ['Star Needle','Lunge and mark enemies for six seconds. Marked foes take 30% more damage.','glaive'],
   ['Earthsplitter','Slam the greatblade down for massive posture damage.','hammer']
 ]
+export const MASTER_ARTS=[
+  ['Starstep','Blink up to 4.8 m through enemies. A delayed blast hits where you started.','comet'],
+  ['Prism Fan','Mark nearby enemies for six seconds. Fan out five piercing waves.','star'],
+  ['Faultline','Stagger enemies up close. Four eruptions race ahead in a line.','flame']
+]
 export const MASTERY=[0,12,40,100,220,420]
 export function weaponRank(kills){return MASTERY.filter(n=>kills>=n).length-1}
 export const maxFlasks=run=>2+Number(run.relics.includes('purity'))-Number(run.oaths.includes('iron'))
@@ -113,10 +118,33 @@ export const cycleOf=depth=>1+(depth-1)%12
 export const biomeOf=depth=>Math.floor((cycleOf(depth)-1)/3)
 export const bossOf=depth=>depth%4===0?BOSSES[cycleOf(depth)/4-1]:null
 export const rewardBonus=run=>OATHS.reduce((a,o)=>a+(run.oaths.includes(o.id)?o.reward:0),0)
-export function sheet(save,preview=null){
+// Arts are chosen per weapon class, independent of the equipped item.
+// A temporary training loadout can try locked techniques without saving them.
+export const skilled=(save,w)=>save.book.mastery[w]>=MASTERY[1]
+export function artChoice(save,w,trial){
+  if(trial)return trial[w]===1?1:0
+  return skilled(save,w)&&save.settings.arts?.[w]===1?1:0
+}
+export function technique(save,w,trial){
+  return artChoice(save,w,trial)?MASTER_ARTS[w]:WEAPON_ARTS[w]
+}
+export function selectArt(save,w,choice,trial){
+  if(!Number.isInteger(w)||w<0||w>2||![0,1].includes(choice))return false
+  if(choice&&!trial&&!skilled(save,w))return false
+  if(choice===artChoice(save,w,trial))return false
+  const set=trial||(save.settings.arts??=[0,0,0])
+  set[w]=choice
+  return true
+}
+export function baseSheet(save,preview=null,trial=null){
   const s=A.stats(save.armory,preview)
   const rank=weaponRank(save.book.mastery[s.weapon])
   s.damage+=rank*0.7;s.stagger+=rank*2
+  if(artChoice(save,s.weapon,trial))s.perks|=1<<25
+  return s
+}
+export function sheet(save,preview=null){
+  const s=baseSheet(save,preview)
   for(const id of save.run?.relics??[]){
     const r=relic(id)
     if(r?.perk!=null)s.perks|=1<<r.perk

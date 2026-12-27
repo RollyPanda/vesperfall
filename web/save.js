@@ -1,6 +1,6 @@
 import {validExcursion} from './maze.js'
 import {validArmory,RUNES} from './armory.js'
-import {DYES,MEDALS,ENEMIES,ROUTES,OATHS,RELICS,hash,newSave,routes} from './descent.js'
+import {DYES,MEDALS,MASTERY,ENEMIES,ROUTES,OATHS,RELICS,hash,newSave,routes} from './descent.js'
 
 const PREFIX='vesperfall.v1.'
 const SLOTS=[PREFIX+'dawn',PREFIX+'dusk']
@@ -19,6 +19,8 @@ export function validSave(s){
   try{
     if(s.version!==1||!validArmory(s.armory))return false
     const {book:b,settings:o,run:r}=s
+    if(o.arts!==undefined&&(!Array.isArray(o.arts)||o.arts.length!==3||
+      !o.arts.every((v,w)=>ints(v,0,1)&&(!v||b.mastery[w]>=MASTERY[1]))))return false
     if(!ok(o.music,0,1)||!ok(o.sound,0,1)||!ints(o.quality,0,2)||!ints(o.dye,0,DYES.length-1)
       ||!ok(o.shake,0,1)||!ok(o.fov,50,85)||!ok(o.sensitivity,0.1,4)||!mode(o.mode)
       ||!['muted','assist','numbers','tips','motion','invert'].every(k=>bool(o[k])))return false
