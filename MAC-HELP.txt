@@ -5,10 +5,25 @@ double-click Vesperfall.html to play offline. To use Google Chrome, press
 Command+O in Chrome and choose Vesperfall.html. Finder Quick Look only
 previews the file. Use a regular browser window so your progress can persist.
 
+First descent
+
+Open Armory to pick a weapon and spend your first talent point. The Training
+hall is safe for practicing. If you use a trackpad, you can play entirely by
+keyboard during combat. Press H in the game for a full controls reference.
+
+WASD moves, X sprints, the arrows turn and Tab locks on. Hold J for a combo.
+Charge K for a heavy attack, tap Shift before impact to parry, or roll through
+violet attacks with Space. E leaps, R performs your weapon art, and Q summons
+a double at full focus. Press C to drink a flask.
+
+Press F to collect loot, I for gear and T for talents. M opens the map. Check
+it after the second chamber for an optional expedition. Esc pauses the game.
+
 Keeping your progress
 
 Vesperfall saves a checkpoint in every room and keeps progress between
-clears. It alternates between two copies in your browser's localStorage
+clears. A reload during a fight restarts the current encounter. A victory in
+the Hollow Ways creates a checkpoint inside the maze. The game alternates between two copies in your browser's localStorage
 so the previous checkpoint survives a failed save. Clearing browser data
 or closing a private window can erase both copies.
 

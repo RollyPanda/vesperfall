@@ -22,7 +22,7 @@ window.makeGameAudio=createAudio
 window.effects=EFFECTS
 `
 const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd()},bundle:true,minify:true,write:false,format:'iife',target:'es2020'})
-const path=process.env.CHROME_BIN||['/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync)
+const path=process.env.CHROME_BIN||process.env.CHROME||['/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync)
 const browser=await chromium.launch({executablePath:path,headless:true})
 try{
   const page=await browser.newPage({offline:true})
