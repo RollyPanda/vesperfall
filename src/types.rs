@@ -82,7 +82,7 @@ pub struct Input {
     pub dir: V,
     pub aim: V,
     pub buttons: u32,
-    pub lock: usize,
+    pub camera: V,
 }
 impl Input {
     pub fn pressed(self, mask: u32) -> bool {
@@ -98,6 +98,7 @@ pub const ECHO: u32 = 32;
 pub const DRINK: u32 = 64;
 pub const SPRINT: u32 = 128;
 pub const SKILL: u32 = 256;
+pub const POWER: u32 = 512;
 
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 #[repr(u8)]
@@ -285,6 +286,20 @@ pub struct Hit {
     pub style: u8,
     pub combo: u8,
     pub strict_cover: bool,
+    pub payload: Payload,
+}
+// An Echo retains the original delivery method independently of the player's
+// current charge, power and equipment. Radial zone impacts are plain strikes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Payload {
+    Melee,
+    Crossing,
+    Arrow,
+    Pierce,
+    Scatter,
+    Pinion,
+    Venom,
+    Javelin,
 }
 #[derive(Clone, Copy)]
 pub struct Ghost {
@@ -304,6 +319,16 @@ pub enum Bolt {
     Reflected,
     Flame,
     Comet,
+    PlayerArrow,
+    Pierce,
+    Javelin,
+}
+#[derive(Clone, Copy)]
+pub struct Impact {
+    pub payload: Payload,
+    pub style: u8,
+    pub combo: u8,
+    pub poise: f32,
 }
 #[derive(Clone, Copy)]
 pub struct Shot {
@@ -320,10 +345,19 @@ pub struct Shot {
     pub touched: u64,
     // Zero for independent shots. Internal state, never part of the wire snapshot.
     pub volley: u32,
+    pub impact: Option<Impact>,
 }
 impl Shot {
     pub fn friendly(&self) -> bool {
-        matches!(self.kind, Bolt::Wave | Bolt::Needle | Bolt::Reflected)
+        matches!(
+            self.kind,
+            Bolt::Wave
+                | Bolt::Needle
+                | Bolt::Reflected
+                | Bolt::PlayerArrow
+                | Bolt::Pierce
+                | Bolt::Javelin
+        )
     }
 }
 
@@ -407,6 +441,8 @@ pub const FOCUS: usize = 15;
 pub const FLASK: usize = 16;
 pub const STEAL: usize = 17;
 pub const THORNS: usize = 18;
-pub const DEFAULT_STATS: [f32; 19] = [
-    0., 100., 22., 0., 0., 6., 160., 100., 22., 6., 0., 0., 0., 0., 0., 0., 40., 0., 0.,
+pub const ROLE: usize = 19;
+pub const STAT_COUNT: usize = ROLE + 1;
+pub const DEFAULT_STATS: [f32; STAT_COUNT] = [
+    0., 100., 22., 0., 0., 6., 160., 100., 22., 6., 0., 0., 0., 0., 0., 0., 40., 0., 0., 0.,
 ];

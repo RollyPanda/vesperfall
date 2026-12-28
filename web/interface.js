@@ -5,6 +5,7 @@ import {panels} from './panels.js'
 import {arsenalEvent} from './arsenal.js'
 import {icon,esc,button} from './glyphs.js'
 import {decode} from './save.js'
+import * as C from './classes.js'
 import {BIOMES} from './descent.js'
 
 const $=s=>document.querySelector(s)
@@ -39,8 +40,8 @@ export class Interface {
         if(file.size>2000000)throw Error()
         const text=await file.text(),check=decode(text)
         if(!check)throw Error()
-        this.confirm('Import character?','Replace this character with a level '+check.save.armory.level+' character? The imported checkpoint will become your current save.',()=>{
-          g.save=g.vault.take(text);g.mastery=g.save.book.mastery.slice()
+        this.confirm('Replace all characters?','Import the profile with a level '+check.save.armory.level+' '+C.current(check.save).name+'? This replaces every class, your current descent and the Chronicle. Export your current save first if you want to keep it.',()=>{
+          g.save=g.vault.take(text);g.watchCareer()
           g.audio.settings(g.save.settings)
           if(g.view)g.view.options=g.save.settings
           g.title();this.notify(g.vault.warning||'Save imported',g.vault.warning?9000:2700)
@@ -92,8 +93,18 @@ export class Interface {
         break
       case 'begin':case 'retry':g.newRun();break
       case 'continue':g.enter();break
+      case 'classes':g.panel('classes',{role:C.roleOf(g.save)});break
+      case 'view-role':p.role=+id;this.refresh();break
+      case 'pick-role':{
+        const picked=g.setRole(+id)
+        g.back()
+        if(picked)this.notify(C.current(g.save).name+'  ·  Level '+g.save.armory.level,1750,C.current(g.save).icon)
+        break
+      }
+      case 'try-role':g.panel('practice',{role:+id});break
+      case 'training-role':p.role=+id;this.refresh();break
       case 'tier':p.ascended=id==='max';this.refresh();break
-      case 'spar':g.practice(id,p.ascended??g.hall?.ascended??false);break
+      case 'spar':g.practice(id,p.ascended??g.hall?.ascended??false,p.role??C.roleOf(g.kit));break
       case 'practice':case 'armory':case 'options':case 'journal':case 'help':
       case 'map':case 'custom':case 'credits':g.panel(a);break
       case 'page':p.page=id;this.refresh();break
@@ -115,7 +126,7 @@ export class Interface {
       case 'launch':case 'daily':g.newRun({oaths:p.oaths,daily:a==='daily'});break
       case 'mute':g.setOption('muted',!g.save.settings.muted);this.refresh();break
       case 'choose':g.setOption(id,id==='quality'?+k:k);this.refresh();break
-      case 'toggle':g.setOption(id,!g.save.settings[id]);this.refresh();break
+      case 'toggle':g.setOption(id,!(g.save.settings[id]??(id==='guide')));this.refresh();break
       case 'test-audio':g.audio.sfx('chime',2);break
       case 'export':g.vault.download(g.save);break
       case 'import':$('#import-file').click();break
@@ -140,6 +151,15 @@ export class Interface {
       if(code==='Enter'&&target.tagName!=='BUTTON'){this.click(g.save.run?'continue':'begin');return true}
       if(code==='KeyI'||code==='KeyT'){g.panel('armory',{tab:code==='KeyT'?'talents':'kit'});return true}
       if(code==='KeyH'){g.panel('help');return true}
+      if(code==='KeyB'){this.click('classes');return true}
+    }
+    if(screen==='classes'){
+      if(code==='ArrowLeft'||code==='ArrowRight'){
+        this.click('view-role',String((this.params.role+(code==='ArrowRight'?1:4))%5))
+        return true
+      }
+      if(/^Digit[1-5]$/.test(code)){this.click('view-role',String(+code[5]-1));return true}
+      if(code==='Enter'&&target.tagName!=='BUTTON'&&!g.save.run){this.click('pick-role',String(this.params.role));return true}
     }
     if(screen==='map'&&g.stage?.name==='gates'&&['Digit1','Digit2'].includes(code)){g.nextRoom(code==='Digit1'?0:1);return true}
     if(screen==='reward'&&/^Digit[1-3]$/.test(code)){this.click('relic',g.run.pending.offered[+code[5]-1]);return true}

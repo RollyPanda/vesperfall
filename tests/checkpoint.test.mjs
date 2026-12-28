@@ -50,6 +50,29 @@ test('a failed import write leaves the saved character intact and warns the play
   assert.deepEqual(decode(encode(session)).save,imported)
 })
 
+test('alternating general and class talents cannot farm health across reloads',()=>{
+  const st=storage(),save=D.newSave(15)
+  save.armory.level=2
+  D.createRun(save,31).hp=70
+  const g=Object.assign(Object.create(Game.prototype),{
+    save,vault:new Vault(st),ui:{notify(){}},audio:{sfx(){}}
+  })
+  for(let i=0;i<50;i++){
+    assert.ok(g.modify(a=>A.learn(a,'stone')))
+    assert.ok(g.setPath(0,1))
+    assert.equal(g.stats.hp,119)
+    assert.ok(Math.abs(g.run.hp-(1+69/99*118))<1e-8)
+    assert.ok(g.modify(A.respec))
+    assert.ok(g.setPath(0,0))
+    assert.equal(g.stats.hp,100)
+    assert.ok(Math.abs(g.run.hp-70)<1e-8)
+    assert.equal(g.vault.warning,'')
+  }
+  const restored=new Vault(st).read()
+  assert.ok(Math.abs(restored.run.hp-70)<1e-8)
+  assert.deepEqual(restored,g.save)
+})
+
 for(const name of ['loot','gates']){
   test('flasks and focus used at '+name+' persist before advancing',()=>{
     const save=D.newSave(7),r=D.createRun(save,55)
@@ -59,20 +82,21 @@ for(const name of ['loot','gates']){
       assert.ok(D.pickRelic(save,id));assert.ok(D.finishReward(save))
     }
     const st=storage(),vault=new Vault(st)
-    const d={hero:{hp:43,max:100,speed:0},flasks:2,focus:100,streak:0,events:[]}
+    assert.equal(r.hp,39) // Normal rounds 7.5% of 100 HP to 8.
+    const d={hero:{hp:r.hp,max:100,speed:0},flasks:2,focus:100,streak:0,events:[]}
     const g=Object.assign(Object.create(Game.prototype),{
       save,vault,tally:D.tally(),stage:{name,age:0},engine:{data:d},
       ui:{notify(){}},audio:{sfx(){}}
     })
     g.store()
     const vitals=()=>{const {hp,flasks,energy}=new Vault(st).read().run;return [hp,flasks,energy]}
-    assert.deepEqual(vitals(),[43,2,100])
-    d.hero.hp=83;d.flasks=1
+    assert.deepEqual(vitals(),[39,2,100])
+    d.hero.hp=79;d.flasks=1
     g.progress(1/90)
-    assert.deepEqual(vitals(),[83,1,100])
+    assert.deepEqual(vitals(),[79,1,100])
     d.focus=0
     g.progress(1/90)
-    assert.deepEqual(vitals(),[83,1,0])
+    assert.deepEqual(vitals(),[79,1,0])
     const seq=vault.seq
     for(let i=0;i<90;i++)g.progress(1/90)
     assert.equal(vault.seq,seq,'unchanged snapshots should not write every frame')

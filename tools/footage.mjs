@@ -10,15 +10,16 @@ const out=resolve('tests/output/footage')
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,
   args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
-const width=+(process.env.W||1152),height=Math.round(width*9/16)
-const fps=30,scenes=[['cloister',111],['ways',96],['crypt',120],['throne',129]]
+const width=+(process.env.W||960),height=Math.round(width*9/16)
+import {fps,scenes} from './reel.mjs'
 const selected=new Set(process.argv.slice(2))
 const gameImports=await build({stdin:{contents:`
   import * as D from './web/descent.js'
+  import * as C from './web/classes.js'
   import * as A from './web/armory.js'
   import * as M from './web/maze.js'
   import {createAudio} from './web/audio.js'
-  window.library={D,A,M,createAudio}`,resolveDir:process.cwd()},bundle:true,format:'iife',write:false})
+  window.library={D,A,M,C,createAudio}`,resolveDir:process.cwd()},bundle:true,format:'iife',write:false})
 try{
   const page=await browser.newPage({offline:true,viewport:{width,height},deviceScaleFactor:1})
   page.setDefaultTimeout(90000)
@@ -38,13 +39,19 @@ try{
     window.cues=[]
     game.audio.sfx=(...args)=>window.cues.push([window.frame,...args])
     window.frame=0
-    const {A,D,M}=window.library
+    const {A,D,M,C}=window.library
     window.scene=async key=>{
       game.title()
       const m=key==='ways',crypt=key==='crypt',boss=key==='throne'
       const seed=m?3:crypt?2:4455
       const depth=m?2:crypt?6:boss?12:1
-      const arm=game.save.armory=A.createArmory(seed)
+      game.save=D.newSave(seed)
+      C.switchRole(game.save,({cloister:0,briar:2,ways:4,crypt:3,throne:1})[key])
+      game.save.settings.muted=true
+      game.save.settings.shake=.38
+      game.save.settings.quality=2
+      game.watchCareer()
+      const arm=game.save.armory
       const weapon=crypt?1:boss?2:0
       A.equip(arm,arm.bag.find(i=>i.weapon===weapon).id)
       const r=D.createRun(game.save,seed)
@@ -54,7 +61,7 @@ try{
       if(crypt||boss)r.energy=100
       await game.enter()
       if(game.screen!=='play')throw Error('scene failed')
-      game.view.zoom=boss?-.44:crypt?.19:0
+      game.view.zoom=boss?-.52:crypt?.1:key==='briar'?-.55:-.25
       window.cues.length=0
       window.nowKey=key
     }
@@ -68,30 +75,39 @@ try{
       let dx=f?(f.x-h.x)/range:0,dz=f?(f.z-h.z)/range:-1
       let mx=range>1.85?dx:0,mz=range>1.85?dz:0,buttons=0
       if(key==='ways'){
-        mx=0;mz=i>85?0:-1
-        buttons=i<40?128:0
-        g.view.yaw=Math.sin(i*.05)*.118
+        mx=0;mz=i>66?0:-1
+        buttons=i<36?128:0
+        g.view.yaw=Math.sin(i*.053)*.16
       }else if(key==='cloister'){
-        if(i<29){mx=0;mz=-1}
-        if(i===29)buttons=16
-        if(i>53&&i<60)buttons=256
-        if(i>=72)buttons=1
+        if(i<24){mx=0;mz=-1}
+        if(i===24)buttons=16
+        if(i>=46&&i<51)buttons=256
+        if(i>=61)buttons=1
+      }else if(key==='briar'){
+        mx=i<21?-.33:i<42?.5:0;mz=0
+        if(i===1)buttons=512
+        if(i>=7&&i<=29)buttons=2
+        if(i>31&&i<53)buttons=1
+        if(i>=54&&i<=58)buttons=256
+        if(i>=69)buttons=1
+        g.view.yaw=-.035+.035*Math.cos(i*.052)
       }else if(key==='crypt'){
-        if(i<28){mx=0;mz=-1;buttons=128}
-        if(i===28)buttons=16
-        if(i>=53&&i<57)buttons=32
-        if(i>=58&&i<76)buttons=1
-        if(i>=78&&i<=83)buttons=256
-        if(i>84)buttons=1
+        if(i<19){mx=0;mz=-1;buttons=128}
+        if(i===2)buttons=512
+        if(i>=19&&i<=22)buttons=256
+        if(i>29&&i<48)buttons=1
+        if(i>=48&&i<54)buttons=32
+        if(i>=60)buttons=1
       }else{
-        if(i<38){buttons=128}
-        if(i===38)buttons=16
-        if(i>=64&&i<70)buttons=256
-        if(i>72&&i<88)buttons=32
-        if(i>=90)buttons=1
+        if(i<34){buttons=128}
+        if(i===8)buttons=512
+        if(i===34)buttons=16
+        if(i>=56&&i<60)buttons=256
+        if(i>=68&&i<75)buttons=32
+        if(i>=76)buttons=1
       }
-      if(key!=='ways'&&f)g.view.lock=f.id
-      g.play(dt,{mx,mz,dx,dz,buttons,lock:f?.id||0})
+      const cam=g.view.direction()
+      g.play(dt,{mx,mz,dx,dz,buttons,camX:cam.x,camZ:cam.z})
       if(g.screen!=='play')throw Error('unexpected scene end '+g.screen)
       return g.canvas.toDataURL('image/jpeg',.966).split(',')[1]
     }

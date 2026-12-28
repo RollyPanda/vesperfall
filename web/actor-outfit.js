@@ -1,6 +1,8 @@
 // Bespoke plate, tabards, and heraldry for the ten Vesperfall silhouettes.
 import {Workshop,paint,tint,TAU,add} from './actor-mesh.js'
 import {arsenal} from './actor-weapons.js'
+import {kite,lance,warhammer,knife,recurve} from './actor-order-weapons.js'
+import {livery,greatHelm,headgear,insignia,shoulderCrest,aureole,huntingQuiver} from './actor-regalia.js'
 
 const {PI,sin,cos,abs,max,min}=Math
 const BOTH=[-1,1]
@@ -37,7 +39,8 @@ export function dyes({kind,biome=0,elite=false,dye}){
 // The sallet's profile is built around a dark recessed eye-line. Temple
 // feathers sweep backward, leaving the forehead clear even in silhouette.
 function helm(w,p,kind,tier){
-  const hood=p.robe||kind==='archer'||kind==='duelist'
+  if(p.role===1)return greatHelm(w,p,tier)
+  const hood=p.light||p.robe||kind==='archer'||kind==='duelist'
   const tower=kind==='maul'
   const shape=tower?1.1:hood?1.08:1
   const z=hood?.16:.155
@@ -49,7 +52,7 @@ function helm(w,p,kind,tier){
     (q,t,i)=>[q[0],q[1]+(i<2?.017*sin(t)**2:0),q[2]+(i<2?max(0,cos(t))**6*.033:0)])
   if(hood){
     // Cowl sweeps off the shoulders into a hooked peak.
-    const tone=kind==='duelist'?p.cloak:p.lining
+    const tone=p.light?p.cloth:kind==='duelist'?p.cloak:p.lining
     w.loft((i,j)=>j===0||j===9?p.cloak:tone,
       [[-.026,.211,.183,-.066],[.082,.179,.181,-.056],[.218,.162,.174,-.036],
        [.294,.112,.141,-.031],[.335,.069,.083,-.049],[.39,.009,.027,-.167]],10,0,
@@ -89,6 +92,7 @@ function helm(w,p,kind,tier){
     w.gem(p.edge,[0,.209,.182],.035,.09,.02)
     w.gem(p.hot,[0,.199,.201],.019,.047,.012)
   }
+  if(p.hero&&p.role!==0)return
   if(p.hero){
     // Ivory quills, inset with golden veins.
     for(const s of BOTH){
@@ -163,8 +167,8 @@ function sun(w,p,x,y,z,size){
   }
 }
 function body(w,p,kind){
-  const slim=p.robe||kind==='duelist'||kind==='archer'
-  const broad=kind==='maul'||p.king||p.priest
+  const slim=p.light||p.robe||kind==='duelist'||kind==='archer'
+  const broad=p.role===1||kind==='maul'||p.king||p.priest
   const k=slim?.84:broad?1.16:1
   // Lames foreshorten toward the waist, under a strongly keeled breastplate.
   w.loft(p.cloth,[[-.052,.153,.109],[.146,.176*k,.114],[.352,.255*k,.135],[.451,.201,.12],[.516,.129,.087]],9)
@@ -225,8 +229,8 @@ function belt(w,p){
 }
 
 function shoulder(w,p,kind,tier,s){
-  const grand=p.king||p.priest||kind==='maul'
-  const slight=p.robe||kind==='archer'||kind==='duelist'
+  const grand=p.role===1||p.king||p.priest||kind==='maul'
+  const slight=p.light||p.robe||kind==='archer'||kind==='duelist'
   const flourish=(p.hero&&s===1)||p.elite||p.boss
   const k=(grand?1.23:slight?.82:1)+(flourish?.095:0)
   const m=slight?p.lining:p.plate
@@ -245,7 +249,9 @@ function shoulder(w,p,kind,tier,s){
     w.gem(m,[.058*s,.015,.179*k*f],.046*k,.061*k,.021*k)
     w.gem(flourish?p.hot:p.edge,[.058*s,.017,.192*k*f],.022*k,.041*k,.017*k)
   }
-  if(p.king){
+  if(p.hero&&p.role>0){
+    shoulderCrest(w,p,s)
+  }else if(p.king){
     for(let i=0;i<4;i++){
       const y=.104-.044*i
       const path=[[.066*s,y,.062],[.211*s,y+.081,.021],[.39*s,y+.167-.028*i,-.106],[s*(.45+i*.021),y+.36-i*.079,-.234]]
@@ -287,7 +293,7 @@ function gauntlet(w,p,s,kind){
     (q,t,i)=>[q[0],q[1]+max(sin(t)*s,0)**2*(i===4?.08:i===3?.07:0),q[2]])
   w.band(p.gold,-.198,.087,.09,.016)
   w.gem(p.metal,[s*.087,-.144,0],.023,.102,.059)
-  if(s>0&&p.hero){
+  if(s>0&&p.role===0){
     // Narrow shield fixed to the outside of the forearm.
     const frame=[[.01,0],[-.074,.135],[-.21,.106],[-.377,0],[-.21,-.106],[-.074,-.135]]
     const ring=(r,x)=>frame.map(([y,z])=>[x,(y+.166)*r-.166,z*r])
@@ -370,23 +376,24 @@ function chain(w,parent,name,start,step,count){
 }
 
 function mantle(w,p,body,kind,tier){
-  const full=p.priest||p.king||p.witch
+  const full=p.role===1||p.priest||p.king||p.witch
   const long=full||p.hero||p.robe
-  const span=full?1.186:p.hero?1.126:long?1.32:.82
+  const span=p.light?.935:full?1.186:p.role===4?1.207:p.hero?1.126:long?1.32:.82
   const skin=chain(w,body,'mantle',[0,.5,-.146],[0,-span/3,-.071],4)
   const n=full?28:long?22:12
-  const ink=full?p.lining:p.cloak
-  const trim=full?p.gold:paint(0xf6bb62,.54,.21,.07)
+  const ink=p.role>0?p.cloth:full?p.lining:p.cloak
+  const trim=p.hero?p.edge:full?p.gold:paint(0xf6bb62,.54,.21,.07)
   const edge=(u)=>abs(u)**2*(p.hero?.173:.08)+max(0,1-abs(u+.49)*18)*.209+
-    max(0,1-abs(u-.66)*25)*.151+.035*sin(u*19.377+5)+.038*sin(u*43)
+    max(0,1-abs(u-.66)*25)*.151+.035*sin(u*19.377+5)+.038*sin(u*43)+
+    (p.role===4?max(0,1-abs(u)*4)*.492:p.role===0?.109*(.5+.5*sin(u*69)):0)
   const pt=(u,t,raise=0)=>{
     const hem=edge(u)*t**6
     const pleat=.022*sin(u*17.8+t*2.3)+.011*cos(u*27-t*3)
     const wind=t*t*.09*cos(2.85*u+1.45)+.045*t*Math.sin(t*6+u*1.35)
     const z=-.22-.107*sin(t*PI*.8)-t*.169+pleat*(.62+t*1.14)+wind+
       u*u*(.055*(1-t)-.01)-raise
-    const width=full?.285+.363*t:p.hero?.218+.174*t:.205+.091*t
-    const x=u*width + (p.hero?.095+.073*t+.032*sin(6*t):.068*t)
+    const width=p.light?.152+.101*t:full?.285+.363*t:p.hero?.218+.174*t:.205+.091*t
+    const x=u*width+(p.light?.155+.084*t:p.role===1||p.role===4?.022*sin(5*t):p.hero?.095+.073*t+.032*sin(6*t):.068*t)
     const y=.514-span*t + hem - abs(u)*.054*(1-t) + .031*(p.hero?u:0)
     return skin([x,y,z],t)
   }
@@ -397,6 +404,7 @@ function mantle(w,p,body,kind,tier){
     const t=rows[i],u=(j+.5)*2/n-1
     let tone=ink
     if(j===0||j===n-1)tone=p.silk
+    if(p.role>0&&abs(u)>.58&&abs(u)<.84)tone=p.cloak
     if((long&&i===8)||(full&&i===10))tone=trim
     if(full&&j===1||full&&j===n-2)tone=trim
     return tint(tone,(1.15-.68*t+.19*sin(u*17.8+t*2))*(i===0?.45:1))
@@ -412,7 +420,19 @@ function mantle(w,p,body,kind,tier){
       })
       w.rings(c,rows,false,false)
     }
-    for(const s of BOTH){
+    if(p.role===1){
+      for(const s of BOTH){
+        stroke([[0,.087,.11],[s*.098,.31],[s*.044,.411],[0,.802,.13]],.039)
+        stroke([[0,.292],[s*.277,.274],[s*.536,.313,.07]],.069)
+        stroke([[0,.489,.08],[s*.301,.356],[s*.422,.259,.012]],.027)
+      }
+    }else if(p.role===2||p.role===4){
+      for(const s of BOTH){
+        stroke([[0,.185,.001],[s*.254,.385],[0,.35]],.036)
+        stroke([[0,.219],[0,.653],[s*.184,.732,.001]],.024)
+        for(let i=0;i<2;i++)stroke([[0,.476+.087*i],[s*.37,.356+.087*i,.13]],.041)
+      }
+    }else for(const s of BOTH){
       stroke([[0,.103,.15],[.102*s,.218],[.239*s,.316],[.185*s,.375],[0,.536,.36]],.023)
       stroke([[0,.169,.01],[.081*s,.287],[.055*s,.347],[0,.462,.1]],.046)
       for(let j=0;j<3;j++){
@@ -421,7 +441,7 @@ function mantle(w,p,body,kind,tier){
       }
       stroke([[0,.553,.001],[.065*s,.601],[0,.734,.001]],.031)
     }
-    if(p.hero&&tier>=1){
+    if(p.role===0&&tier>=1){
       for(const s of BOTH)stroke([[0,.569,.02],[s*.036,.601],[0,.672,.001]],.029,p.hot)
     }
     if(tier>=2||full){
@@ -609,7 +629,7 @@ function pendant(w,p,kind){
 }
 
 function tabard(w,p,hips,kind){
-  const long=p.boss||kind==='maul'
+  const long=p.role===1||p.boss||kind==='maul'
   const span=long?.615:.337,width=long?.116:.086
   const cloth=kind==='maul'?p.leather:p.hero?p.cloak:p.lining
   w.joint(hips,'tabard',[0,.034,.176])
@@ -650,16 +670,17 @@ function targe(w,p){
 }
 
 export function tailor(options){
-  const {kind,tier,weapon}=options
+  const {kind,tier,weapon,role=0}=options
   const p=dyes(options),w=new Workshop()
-  const slim=p.robe||kind==='duelist'||kind==='archer'
-  const broad=kind==='maul'||p.king||p.priest
+  if(p.hero)livery(p,role)
+  const slim=p.light||p.robe||kind==='duelist'||kind==='archer'
+  const broad=p.role===1||kind==='maul'||p.king||p.priest
   const sh=broad?.298:slim?.247:.271
   const spaulder=.434
   Object.assign(w.data,{sh,spaulder,floating:p.robe})
   const hips=w.joint(null,'hips',[0,.975,0])
   belt(w,p)
-  if(p.hero||p.priest||p.king||kind==='maul')tabard(w,p,hips,kind)
+  if(p.hero&&!p.light||p.priest||p.king||kind==='maul')tabard(w,p,hips,kind)
   if(p.hero){
     w.joint(hips,'bottle',[.226,-.022,.086])
     flask(w,p)
@@ -667,13 +688,18 @@ export function tailor(options){
   if(p.robe)gown(w,p,hips)
   const spine=w.joint(hips,'body',[0,.082,0])
   body(w,p,kind)
+  if(p.hero)insignia(w,p,tier)
   pendant(w,p,kind)
+  if(p.role===1)aureole(w,p,tier)
+  if(p.role===2)huntingQuiver(w,p)
   if(kind==='archer')quiver(w,p)
+  else if(p.role===3)streamers(w,p,spine)
   else if(kind!=='duelist'&&kind!=='maul')mantle(w,p,spine,kind,tier)
-  if(p.hero||kind==='duelist')streamers(w,p,spine)
+  if(p.role===0||kind==='duelist')streamers(w,p,spine)
   if(p.boss||p.elite||p.robe)halo(w,p,spine,kind)
   w.joint(spine,'head',[0,.57,0])
   helm(w,p,kind,tier)
+  if(p.hero&&role!==1)headgear(w,p,tier)
   mask(w,p,kind)
   for(const s of BOTH){
     if(p.witch)widowWings(w,p,spine,s)
@@ -692,19 +718,31 @@ export function tailor(options){
     w.joint(w.current,'elbow'+s,[0,-.327,0])
     gauntlet(w,p,s,kind)
     if(s===1&&kind==='guard')targe(w,p)
-    w.joint(w.current,'hand'+s,[0,-.32,0])
+    const hand=w.joint(w.current,'hand'+s,[0,-.32,0])
     const equipped=s===-1||kind==='duelist'
     fist(w,p,s,p.robe&&!equipped)
-    if(equipped){
+    if(p.role===2){
+      if(s===1)Object.assign(w.data,recurve(w,p,weapon,tier))
+    }else if(p.role===3){
+      const spec=knife(w,p,weapon,tier,s)
+      if(s===-1)Object.assign(w.data,spec,{weaponBone:'hand-1'})
+      else w.data.offhand=spec
+    }else if(p.role===1){
+      if(s===-1)Object.assign(w.data,warhammer(w,p,weapon,tier),{weaponBone:'hand-1'})
+      else kite(w,p,tier)
+    }else if(p.role===4){
+      if(s===-1)Object.assign(w.data,lance(w,p,weapon,tier),{weaponBone:'hand-1'})
+    }else if(equipped){
       const spec=arsenal(w,p,kind,weapon,tier,s)
       if(s===-1)Object.assign(w.data,spec,{weaponBone:'hand-1'})
-    }else if(p.hero){
-      w.joint(w.current,'flask')
-      flask(w,p)
     }else if(p.robe){
       w.gem(p.hot,[0,.21,0],.109,.154,.096)
       w.halo(p.gold,[0,.21,0],.144,.011,20)
       w.halo(p.hot,[0,.21,0],.149,.009,20,0,TAU,1.06)
+    }
+    if(p.hero&&s===1){
+      w.joint(hand,'flask')
+      flask(w,p)
     }
   }
   return w.finish()

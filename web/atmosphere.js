@@ -33,16 +33,21 @@ export function createSky(){
         vec3 col=mix(horizon*.88,upper*.34,up);
         vec2 p=d.xz/(.26+max(.0,d.y))*2.4+vec2(time*.005,time*.002);
         float n=clouds(p);
-        float fog=smoothstep(.35,.78,n);
+        float fog=smoothstep(.32,.72,n);
         float glow=pow(a,6.0);
-        vec3 m=mix(water*.07,fire*.38,glow*glow);
-        col=mix(col,col*.19+upper*.1+m*fog,fog*.92);
+        vec3 m=mix(water*.044,fire*.18,glow*glow);
+        // A broken silver lining and a bank of soot drift across the halo.
+        // The shadowed gap is outside the ring of the architectural seal.
+        float ember=pow(a,35.);
+        float lining=smoothstep(.36,.49,n)*(1.-smoothstep(.48,.59,n));
+        col=mix(col,col*.17+upper*.08+m*fog,fog*.92);
+        col+=lining*(water*.023+ember*fire*.118);
         col+=smoothstep(.45,.59,n)*(1.-smoothstep(.57,.77,n))*glow*m*1.27;
-        vec2 st=d.xz/(.45+d.y)*185.;
+        vec2 st=d.xz/max(.05,.45+d.y)*185.;
         float h=hash(floor(st));
         float star=1.-smoothstep(.02,.185,length(fract(st)-.5));
         col+=vec3(.97,.97,1.4)*smoothstep(.96,.999,h)*star*(1.-fog)*up*(1.7+sin(h*220.+time));
-        col+=pow(a,45.)*fire*.56+pow(a,11.)*water*.09;
+        col+=pow(a,51.)*fire*(.32-.18*fog)+pow(a,11.)*water*.039;
         col=mix(upper*.23,col,smoothstep(-.32,.04,d.y));
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
@@ -143,8 +148,8 @@ const compose=`varying vec2 tex;
     #else
       vec3 bloom=lighting();
     #endif
-    hdr+=bloom*.39;
-    hdr*=1.07-smoothstep(.04,.56,vig)*.38;
+    hdr+=bloom*.35;
+    hdr*=1.05-smoothstep(.04,.54,vig)*.42;
     hdr+=vec3(1.5,.029,.007)*max(0.,vig-.035)*(hit*2.7+low*(.58+.18*sin(time*4.)));
     gl_FragColor=vec4(hdr,1.);
     #include <tonemapping_fragment>
@@ -165,7 +170,7 @@ export class Atmosphere{
     this.lantern=new T.PointLight(0xffba79,5.8,5.4,1.75)
     this.flare=new T.PointLight(0x88ffee,0,6,1.6)
     scene.add(this.sky.sphere,this.light,this.rim,this.fill,this.lantern,this.flare)
-    this.r.toneMapping=T.ACESFilmicToneMapping;this.r.toneMappingExposure=1.04
+    this.r.toneMapping=T.ACESFilmicToneMapping;this.r.toneMappingExposure=1.0
     this.r.shadowMap.type=T.PCFSoftShadowMap
     const shadow=this.light.shadow
     shadow.normalBias=.021;shadow.bias=-.00031
@@ -199,14 +204,14 @@ export class Atmosphere{
     this.rim.color.set(p.rim)
     this.fill.color.set(p.hemi);this.fill.groundColor.set(p.ground)
     this.interior=!!room.interior
-    this.light.intensity=this.interior?1.35:2.18
-    this.rim.intensity=this.interior?1.12:1.04
-    this.fill.intensity=this.interior?.9:1.24
-    this.scene.environmentIntensity=this.interior?.16:.28
+    this.light.intensity=this.interior?1.18:1.84
+    this.rim.intensity=this.interior?1.21:1.32
+    this.fill.intensity=this.interior?.78:.9
+    this.scene.environmentIntensity=this.interior?.14:.23
     if(this.interior){
       this.light.position.set(6,14,-8)
       this.rim.position.set(-5,5,6)
-      this.scene.fog.color.set(0x181c35)
+      this.scene.fog.color.set(0x14182b)
       this.scene.fog.density=.021
       this.sun.set(0,8.2,-room.rz-2.9)
     }else{
@@ -215,10 +220,10 @@ export class Atmosphere{
       this.sun.set(0,room.boss?10.92:9.61,-room.rz-9.74)
       if(room.maze){
         this.sky.biome(0)
-        this.scene.fog.color.set(0x303966);this.scene.fog.density=.018
+        this.scene.fog.color.set(0x293247);this.scene.fog.density=.018
         this.sun.set(0,13.6,-37)
         this.light.color.set(0xc6dbff);this.rim.color.set(0x72beff)
-        this.fill.color.set(0xaebfea);this.fill.groundColor.set(0x634a73)
+        this.fill.color.set(0x9cabd0);this.fill.groundColor.set(0x4c374e)
       }
     }
   }
@@ -232,7 +237,7 @@ export class Atmosphere{
     this.light.castShadow=quality>0
     if(quality>0&&this.ext&&!this.env)this.env=reflectionMap()
     this.scene.environment=quality>0&&this.env?this.env:null
-    this.scene.environmentIntensity=this.interior?.16:.28
+    this.scene.environmentIntensity=this.interior?.14:.23
     if(!this.hdr||quality!==1){
       this.lightField?.dispose();this.lightField=null
       this.end.uniforms.glowTex.value=null

@@ -7,7 +7,7 @@ import {resolve} from 'node:path'
 import {mkdir} from 'node:fs/promises'
 
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,
-  args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+  args:[process.env.NO_GL?'--disable-webgl':'--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 try{
   const page=await browser.newPage({offline:true,viewport:{width:1360,height:840}})
   const errors=[]
@@ -34,7 +34,7 @@ try{
   await mkdir('tests/output',{recursive:true})
   const shot=async name=>{
     if(process.env.NO_SHOTS)return
-    await page.screenshot({path:'tests/output/ways-'+name+'.png',animations:'disabled'})
+    await page.screenshot({path:'tests/output/'+(process.env.NAME||'')+'ways-'+name+'.png',animations:'disabled'})
   }
   const state=()=>page.evaluate(()=>{
     const g=window.__game,q=g.run?.excursion
@@ -75,16 +75,16 @@ try{
         if(f&&direct){
           if(d.flasks&&h.hp<h.max*.6)buttons=64
           else if(d.focus>=100&&!d.ghost)buttons=32
-          else if(!d.leap&&r<8&&d.stamina>=18)buttons=16
+          else if(!d.leap&&r>3.8&&r<8&&d.stamina>=18)buttons=16
           else if(!d.skill&&r<4&&d.stamina>=20)buttons=256
           else if(r<3.65)buttons=1
         }
         if(!f&&d.flasks&&h.hp<h.max*.58)buttons=64
         const move=direct&&r<1.75?0:1
-        g.play(1/90,{mx:dx*move,mz:dz*move,dx,dz,buttons,lock:f?.id||0},false)
+        g.play(1/90,{mx:dx*move,mz:dz*move,dx,dz,buttons,camX:dx,camZ:dz},false)
         if(i===19999)throw Error('Stuck '+JSON.stringify({goal,nodes,h,f,stage:s.name}))
       }
-      g.view.eye.x=g.data.hero.x;g.view.eye.z=g.data.hero.z
+      if(g.view.eye)Object.assign(g.view.eye,{x:g.data.hero.x,z:g.data.hero.z})
       g.view.yaw=0;g.view.camDist=4.5
       g.play(.016)
       return {cell:cell(g.data.hero),hp:g.data.hero.hp,seq:g.vault.seq,warning:g.vault.warning}

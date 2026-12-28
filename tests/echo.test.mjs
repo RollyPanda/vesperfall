@@ -69,7 +69,7 @@ test('victory grants rewards exactly once and the inherited relic skips daily ru
 })
 test('untrusted profiles cannot inject arbitrary move names or unsupported relics into views',()=>{
   const s=fallen(2,[])
-  for(const patch of [{moves:[1,0,7]},{moves:[1,1,1,1,1,1,1]},{weapon:3},{depth:0},{tier:7},{relics:['invalid']}]){
+  for(const patch of [{moves:[1,0,8]},{moves:[1,1,1,1,1,1,1]},{weapon:3},{depth:0},{tier:7},{relics:['invalid']}]){
     const bad=structuredClone(s);Object.assign(bad.book.remnant,patch)
     assert.equal(decode(encode(bad)),null)
   }
@@ -81,4 +81,19 @@ test('legacy version 1 profiles without duel data remain playable',()=>{
   assert.deepEqual(decode(encode(old)).save,old)
   D.createRun(old,899)
   assert.deepEqual(decode(encode(old)).save,old)
+})
+
+test('a class power uses the eighth action slot once and preserves legacy records',()=>{
+  const r={trace:[0,1,2,3,4,5]}
+  for(const e of [{type:'skill',id:0,a:2},{type:'skill',id:2,a:3},{type:'skill',id:0,a:3}])E.remember(r,e)
+  assert.deepEqual(r.trace,[1,2,3,4,5,7])
+  const s=fallen(1,r.trace)
+  s.book.remnant.role=2
+  const {save}=decode(encode(s,6))
+  assert.equal(save.book.remnant.role,2)
+  assert.equal(E.encodeMoves(save.book.remnant.moves)>>>15,7)
+  delete save.book.remnant.role
+  assert.ok(validSave(save))
+  save.book.remnant.role=5
+  assert.ok(!validSave(save))
 })

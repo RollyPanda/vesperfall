@@ -1,3 +1,4 @@
+import {MODES} from './peril.js'
 import {random,hash,shuffled,pick} from './descent.js'
 
 // Kruskal's algorithm gives a connected dungeon with several extra loops.
@@ -71,9 +72,9 @@ export function where(g){
 }
 export function guardians(run,room,cell,id,patrol){
   const rand=random(hash(room.seed,cell,'foes'))
-  const story=run.mode==='story',hard=run.mode==='nightmare'
-  const hp=(1+.035*(run.depth-1))*(story?.79:hard?1.27:1)
-  const power=(1+.031*(run.depth-1))*(story?.67:hard?1.34:1)*(run.oaths.includes('fury')?1.35:1)
+  const story=run.mode==='story',profile=MODES[run.mode]||MODES.normal
+  const hp=(1+.035*(run.depth-1))*(story?.79:profile.hp)
+  const power=(1+.031*(run.depth-1))*(story?.67:profile.power)*(run.oaths.includes('fury')?1.35:1)
   const p=cellCenter(cell)
   const party=patrol?[pick(rand,['hound','archer','guard'])]:
     [['guard','hound'],['archer','duelist'],['maul','seer']][id].slice()

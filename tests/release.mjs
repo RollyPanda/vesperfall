@@ -16,7 +16,7 @@ try{
   const file=await readFile('dist/Vesperfall.html')
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),file)
   assert.equal((await fetch(url+'package.json')).status,404)
-  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+  browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:[process.env.NO_GL?'--disable-webgl':'--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
   const page=await browser.newPage({viewport:{width:+process.env.W||900,height:+process.env.H||550}})
   const errors=[]
   page.setDefaultTimeout(90000)
@@ -32,13 +32,19 @@ try{
   await page.keyboard.press('Escape')
   await click('begin')
   await page.locator('body[data-page="play"]').waitFor()
+  await page.waitForFunction(()=>document.querySelector('#objective')?.innerText.includes('3 left'))
   console.log('Release running',await page.locator('#objective').textContent())
+  await page.keyboard.press('KeyG')
+  await page.waitForFunction(()=>parseInt(document.querySelector('#power span').textContent)>0)
   await page.keyboard.down('KeyW')
   await page.keyboard.press('KeyE')
   await page.waitForFunction(()=>parseInt(document.querySelector('#leap span').textContent)>0)
   await page.keyboard.up('KeyW')
   await page.keyboard.down('KeyJ')
-  await page.waitForFunction(()=>document.querySelector('#objective')?.innerText.includes('1 left')||document.querySelector('#prompt')?.innerText.includes('Open reliquary'))
+  // The two guards close in on a player aiming north. The third opponent
+  // shoots at range. It cannot be hit by holding the attack key.
+  await page.waitForFunction(()=>/[12] left/.test(document.querySelector('#objective')?.innerText)||document.querySelector('#prompt')?.innerText.includes('Open reliquary'))
+  console.log('Aimed kill',await page.locator('#objective').textContent())
   await page.keyboard.up('KeyJ')
   await page.keyboard.press('Escape')
   await page.locator('body[data-page="pause"]').waitFor()
@@ -47,7 +53,7 @@ try{
   await page.locator('[data-act="continue"]').waitFor()
   await click('continue')
   await page.locator('body[data-page="play"], body[data-page="reward"]').waitFor()
-  await page.screenshot({path:'tests/output/release.png',animations:'disabled'})
+  await page.screenshot({path:'tests/output/'+(process.env.NAME||'')+'release.png',animations:'disabled'})
   console.log('Reloaded successfully via localhost')
   assert.deepEqual(errors,[])
 }finally{

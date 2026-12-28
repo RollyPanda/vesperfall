@@ -1,17 +1,24 @@
 // After tools/footage.mjs, recreate the Web Audio mix and encode an offline
-// 30 fps gameplay reel. No web services or prerecorded sounds are needed.
+// 24 fps gameplay reel. No web services or prerecorded sounds are needed.
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {resolve} from 'node:path'
-import {readFile,writeFile,stat} from 'node:fs/promises'
+import {readFile,writeFile,stat,link,mkdtemp,rename} from 'node:fs/promises'
+import {rmSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 
 const dir=resolve('tests/output/footage')
-const fps=30,rate=44100,title=72
+import {fps,scenes as reel} from './reel.mjs'
+const rate=44100,title=58
 const draft=process.argv.includes('--draft')
 const output=draft?dir+'/draft.mp4':resolve('../Vesperfall-Gameplay.mp4')
-const scenes=[['ways',96],['cloister',111],['crypt',120],['throne',129]]
+// FFmpeg may read beyond a trim point and reinitialize the whole graph
+// when an older take has extra frames at another resolution.
+const take=await mkdtemp(dir+'/take-')
+process.once('exit',()=>rmSync(take,{recursive:true,force:true}))
+const movie=take+'/mix.mp4'
+const scenes=[...reel]
 if(draft)scenes.splice(2)
 const inputs=[],cuts=[],events=[]
 let start=0
@@ -20,8 +27,9 @@ for(const [name,frames] of scenes){
   for(let n=0;n<frames;n++){
     const path=file+'-'+String(n).padStart(3,'0')+'.jpg'
     assert.ok((await stat(path)).size>11000,path)
+    await link(path,take+'/'+name+'-'+String(n).padStart(3,'0')+'.jpg')
   }
-  inputs.push('-framerate',String(fps),'-start_number','0','-i',file+'-%03d.jpg')
+  inputs.push('-framerate',String(fps),'-start_number','0','-i',take+'/'+name+'-%03d.jpg')
   cuts.push(frames)
   events.push([Math.max(0,start-5),start?'portal':'start'])
   const cues=JSON.parse(await readFile(file+'.json','utf8'))
@@ -101,17 +109,19 @@ await writeFile(dir+'/sound.raw',pcm)
 inputs.push('-f','s16le','-ar',String(rate),'-ac','2','-i',dir+'/sound.raw')
 const graph=cuts.map((n,i)=>{
   const fade=i===cuts.length-1?13:4
-  return `[${i}:v]trim=end_frame=${n},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,fade=in:s=0:n=4,fade=out:s=${n-fade}:n=${fade}[v${i}]`
+  const [,,role,stage]=scenes[i]||[]
+  const label=role?`drawtext=fontfile=art/Cinzel700.ttf:text='${role}':x=w*.04:y=h*.814:fontsize=h*.050:fontcolor=0xffe4b4:shadowcolor=black:shadowx=2:shadowy=2,drawtext=fontfile=art/DM600.ttf:text='${stage}':x=w*.04:y=h*.878:fontsize=h*.029:fontcolor=white:shadowcolor=black:shadowx=1:shadowy=2,`:''
+  return `[${i}:v]trim=end_frame=${n},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,${label}fade=in:s=0:n=4,fade=out:s=${n-fade}:n=${fade}[v${i}]`
 })
 graph.push(cuts.map((_,i)=>'[v'+i+']').join('')+`concat=n=${cuts.length}:v=1:a=0[v]`)
 graph.push(`[${cuts.length}:a]afade=in:st=0:d=0.12,afade=out:st=${seconds-.72}:d=0.72[a]`)
 const args=['-hide_banner','-loglevel','error','-y','-filter_complex_threads','2',...inputs,
   '-filter_complex',graph.join(';'),'-map','[v]','-map','[a]','-c:v','libx264','-threads','2',
-  '-r',String(fps),'-crf','17','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart',
-  '-t',String(seconds),output]
+  '-r',String(fps),'-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart',
+  '-t',String(seconds),movie]
 const proc=spawnSync('ffmpeg',args,{stdio:'inherit'})
 assert.equal(proc.status,0,proc.error?.message)
-const probe=spawnSync('ffprobe',['-v','error','-of','json','-show_streams',output],{encoding:'utf8'})
+const probe=spawnSync('ffprobe',['-v','error','-of','json','-show_streams',movie],{encoding:'utf8'})
 assert.equal(probe.status,0)
 const {streams:[video,sound]}=JSON.parse(probe.stdout)
 assert.equal(+video.nb_frames,count)
@@ -119,4 +129,5 @@ assert.equal(video.codec_name,'h264')
 assert.equal(sound.codec_name,'aac')
 assert.equal(sound.channels,2)
 assert.ok(Math.abs(+sound.duration-seconds)<.02)
+await rename(movie,output)
 console.log('Verified',output,video.width+'×'+video.height,video.duration+'s',sound.sample_rate+' Hz')

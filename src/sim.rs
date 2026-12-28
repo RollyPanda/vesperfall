@@ -1,3 +1,4 @@
+use crate::orders::Role;
 use crate::player::Hero;
 use crate::types::*;
 use std::f32::consts::PI;
@@ -7,7 +8,7 @@ pub struct Sim {
     pub bounds: V,
     pub seed: u32,
     pub next_id: u32,
-    pub stats: [f32; 19],
+    pub stats: [f32; STAT_COUNT],
     pub perks: u32,
     pub hero: Hero,
     pub foes: Vec<Foe>,
@@ -100,9 +101,11 @@ impl Sim {
             for i in 0..self.foes.len() {
                 self.update_foe(i);
             }
-            self.update_shots();
-            self.update_zones();
         }
+        // The entry grace only delays enemies. Fired arrows, fields and
+        // aftershocks must run on the same timeline as the caster.
+        self.update_shots();
+        self.update_zones();
         self.resolve();
     }
     pub fn confine(&self, p: V, r: f32) -> V {
@@ -132,8 +135,8 @@ impl Sim {
             })
     }
     fn resolve(&mut self) {
-        let phase =
-            self.hero.b.height > 0.65 || (self.hero.b.anim.act == Act::Dodge && self.perk(4));
+        let phase = self.hero.b.height > 0.65
+            || (self.hero.b.anim.act == Act::Dodge && (self.perk(4) || self.shrouded()));
         let mut p = self.hero.b.p;
         let n = self.foes.len();
         for i in 0..n {
@@ -349,7 +352,11 @@ impl Sim {
             if dist > h.range + f.radius {
                 continue;
             }
-            if dist > f.radius + 0.45
+            if h.payload == Payload::Crossing {
+                if diff.dot(h.dir.side()).abs() > 0.92 + f.radius {
+                    continue;
+                }
+            } else if dist > 0.001
                 && h.dir.dot(diff.norm()) < (h.arc + (f.radius / dist).min(0.6)).min(PI).cos()
             {
                 continue;
@@ -358,34 +365,33 @@ impl Sim {
                 continue;
             }
             let style = if ghost { 3 } else { h.style };
-            let mult = if self.perk(22) && dist > 2.9 {
+            let mut mult = if self.perk(22) && dist > 2.9 {
                 1.28
             } else {
                 1.
             };
+            if !ghost {
+                match self.role() {
+                    Role::Assassin if h.style != 2 && diff.norm().dot(f.b.dir) > 0.35 => {
+                        mult *= 1.65
+                    }
+                    Role::Lancer if h.style <= 1 && dist > 2.8 => mult *= 1.4,
+                    _ => {}
+                }
+            }
             if self.damage_foe(i, h.damage * mult, h.poise, diff.norm(), h.push, style) {
                 count += 1;
-                if h.style == 4 && self.stats[0] == 1. {
-                    self.foes[i].mark = 6.;
-                    self.fx(Fx::Mark, i + 1, f.b.p, V::ZERO, 0., 0., 0.);
+                if h.style == 4 && self.role() == Role::Warrior && self.stats[0] == 1. {
+                    self.mark(i);
+                }
+                if !ghost && self.role() == Role::Assassin && style == 1 && h.combo == 2 {
+                    self.foes[i].burn = 3.25;
                 }
             }
         }
         if count > 0 && !ghost {
             self.freeze = if h.style == 0 { 0.024 } else { 0.048 };
-            self.focus(
-                match h.style {
-                    0 => 8.,
-                    1 => 16.,
-                    _ => 12.,
-                } + (count.min(4) as f32 - 1.) * 3.,
-            );
-            if self.perk(0) && h.style == 0 && h.combo == 2 {
-                self.hero.restore(&self.stats, 12.);
-            }
-            if self.perk(21) && h.style == 1 {
-                self.hero.restore(&self.stats, 18.);
-            }
+            self.reward_contact(h.style, h.combo, count);
         }
         count
     }
@@ -399,6 +405,9 @@ impl Sim {
             Bolt::Arrow => (0.18, 3.),
             Bolt::Orb => (0.32, 3.5),
             Bolt::Comet => (0.43, 4.),
+            Bolt::PlayerArrow => (0.13, 1.05),
+            Bolt::Pierce => (0.20, 1.12),
+            Bolt::Javelin => (0.25, 0.91),
             _ => (0.27, 3.8),
         };
         self.next_id += 1;
@@ -415,6 +424,7 @@ impl Sim {
             power,
             touched: 0,
             volley: 0,
+            impact: None,
         });
         self.fx(Fx::Shot, origin, pos, dir, kind as u8 as f32, 0., 0.);
     }
@@ -422,43 +432,36 @@ impl Sim {
         for idx in (0..self.shots.len()).rev() {
             let mut s = self.shots[idx];
             s.age += DT;
-            if s.kind == Bolt::Needle {
-                if let Some(i) = self.nearest(s.pos, s.dir, 16., LIMIT) {
-                    let d = (self.foes[i].b.p - s.pos).norm();
-                    s.dir = s.dir.toward(d, 0.23);
-                }
-            } else if s.kind == Bolt::Comet && s.age < 1.4 {
+            // Only hostile comets curve. Even a dodge needle keeps its
+            // launch direction when a foe crosses the edge of the shot.
+            if s.kind == Bolt::Comet && s.age < 1.4 {
                 s.dir = s.dir.toward((self.hero.b.p - s.pos).norm(), 0.028);
             }
+            let start = s.pos;
             s.pos += s.dir * (DT * s.speed);
+            // Sweep thin cover along the whole step. A charged projectile
+            // can travel much farther than its radius between snapshots.
             let mut spent = s.age >= s.life
-                || self
-                    .maze
-                    .cast(s.pos - s.dir * (DT * s.speed), s.pos, s.size * 0.65)
+                || self.intercept(start, s.pos, s.size * 0.7)
                 || s.pos.x.abs() > self.bounds.x + 0.5
-                || s.pos.z.abs() > self.bounds.z + 0.5
-                || self
-                    .objects
-                    .iter()
-                    .any(|o| (o.p - s.pos).sq() < (o.r + s.size * 0.7).powi(2));
+                || s.pos.z.abs() > self.bounds.z + 0.5;
             if !spent && s.friendly() {
                 for j in 0..self.foes.len() {
                     let f = self.foes[j];
                     if !f.alive() || s.touched & (1 << j) != 0 {
                         continue;
                     }
-                    if (f.b.p - s.pos).sq() < (s.size + f.radius + 0.12).powi(2)
-                        && (s.volley == 0 || !self.intercept(s.pos, f.b.p, 0.))
-                    {
-                        self.damage_foe(j, s.power, 28., s.dir, 2., 3);
+                    let radius = s.size + f.radius + if s.impact.is_some() { 0. } else { 0.12 };
+                    if (f.b.p - s.pos).sq() < radius * radius && !self.intercept(s.pos, f.b.p, 0.) {
+                        self.projectile_contact(j, s);
                         s.touched |= 1 << j;
-                        if s.kind != Bolt::Wave {
+                        if !matches!(s.kind, Bolt::Wave | Bolt::Pierce | Bolt::Javelin) {
                             spent = true;
                             break;
                         }
                     }
                 }
-                // Five independent piercing paths, one damage budget per foe.
+                // Each volley has one damage budget per foe, including any piercing paths.
                 // Propagate only fresh contacts, including to waves already
                 // advanced in this tick. Shot order changes on swap_remove.
                 if s.volley != 0 && s.touched != self.shots[idx].touched {
@@ -471,11 +474,9 @@ impl Sim {
             } else if !spent && (s.pos - self.hero.b.p).sq() < (HERO_RADIUS + s.size).powi(2) {
                 let parried = self.hurt(s.origin, s.power, s.dir, false, true);
                 if parried {
-                    let dir = if s.origin > 0 && (s.origin <= self.foes.len()) {
-                        (self.foes[s.origin - 1].b.p - s.pos).norm()
-                    } else {
-                        -s.dir
-                    };
+                    // Return fire along the shield facing. The shooter
+                    // may have sidestepped or died since firing.
+                    let dir = self.hero.b.dir;
                     self.shoot(Bolt::Reflected, 0, s.pos, dir, s.power * 2.8, 22.);
                 }
                 spent = true;
@@ -544,12 +545,15 @@ impl Sim {
                             style: 3,
                             combo: 0,
                             strict_cover: a.strict_cover,
+                            payload: Payload::Melee,
                         },
                         true,
                     );
                 }
                 Area::Mend => {
-                    if d.len() < a.radius {
+                    if d.len() < a.radius
+                        && (!a.strict_cover || !self.intercept(a.pos, self.hero.b.p, 0.))
+                    {
                         self.heal(a.power);
                     }
                 }

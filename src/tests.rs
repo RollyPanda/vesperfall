@@ -309,10 +309,7 @@ fn a_pillar_blocks_targeting_weapon_contact_and_both_projectile_directions() {
     assert_eq!(g.nearest(V::ZERO, V::NORTH, 5., LIMIT), None);
     g.shoot(Bolt::Arrow, 1, p, -V::NORTH, 10., 14.);
     g.shoot(Bolt::Wave, 0, V::ZERO, V::NORTH, 10., 18.);
-    g.step(Input {
-        lock: 1,
-        ..input(LIGHT)
-    });
+    g.step(input(LIGHT));
     rest(&mut g);
     assert!(g.shots.is_empty());
     assert_eq!(count(&g, Fx::Damage), 0);
@@ -323,20 +320,23 @@ fn a_pillar_blocks_targeting_weapon_contact_and_both_projectile_directions() {
 }
 
 #[test]
-fn a_locked_light_swing_rejects_targets_behind_and_out_of_reach() {
+fn an_aimed_light_swing_rejects_targets_behind_and_out_of_reach() {
     let mut g = opponent(DUMMY, 2.);
-    let lock = g.spawn(DUMMY, v(0., 2.), 1., 1., false);
+    let target = g.spawn(DUMMY, v(0., 2.), 1., 1., false);
     g.spawn(DUMMY, v(0., 10.), 1., 1., false);
     drive(
         &mut g,
         Input {
-            lock,
+            aim: -V::NORTH,
             ..input(LIGHT)
         },
         |s| !s.history.is_empty(),
     );
     assert_eq!(count(&g, Fx::Damage), 1);
-    assert!(g.events.iter().any(|e| e.ty == Fx::Damage && e.id == lock));
+    assert!(g
+        .events
+        .iter()
+        .any(|e| e.ty == Fx::Damage && e.id == target));
 }
 
 #[test]
@@ -474,7 +474,7 @@ fn revenant_weapon_changes_the_duel_and_missing_records_get_a_playable_sequence(
     }
     let invalid = Revenant::new(u32::MAX, u32::MAX, u32::MAX);
     for i in 0..6 {
-        assert_eq!(invalid.pattern(i, false), Slash);
+        assert_eq!(invalid.pattern(i, false), Cleave); // 7 is Warcry.
     }
     assert_eq!(invalid.pattern(6, false), Riposte);
 }
@@ -558,7 +558,7 @@ fn fresh_gear_duels_finish_and_reward_using_more_than_light_attacks() {
                 dir: if dist > 1.7 { delta.norm() } else { V::ZERO },
                 aim: delta.norm(),
                 buttons,
-                lock: 1,
+                camera: delta.norm(),
             });
         }
         assert_eq!(count(&g, Fx::Kill), 1, "duel timed out for {moves:o}");
@@ -893,26 +893,25 @@ fn finish_art(g: &mut Sim) {
 
 #[test]
 fn starstep_steers_through_threats_then_detonates_at_departure() {
-    for lock in [0, 1] {
+    for heading in [v(1., 0.), V::NORTH] {
         let mut g = mastery(0);
         g.spawn(DUMMY, V::NORTH * 1.5, 1., 1., false);
         let side = v(1., 0.);
         g.spawn(DUMMY, side * 1.5, 1., 1., false);
         g.step(Input {
-            dir: side,
-            lock,
+            dir: -heading,
+            aim: heading,
             ..input(SKILL)
         });
-        // Releasing movement after pressing R preserves the chosen line.
+        // Movement never overrides the manually chosen heading.
         until(&mut g, 0, |s| !s.history.is_empty());
-        let heading = if lock == 0 { side } else { V::NORTH };
         let end = heading * 4.8;
         assert!((g.hero.b.p - end).len() < 1e-4);
         assert_eq!(g.history[0].p, end * 0.5);
         assert_eq!(g.zones.len(), 1);
         assert_eq!(g.zones[0].pos, V::ZERO);
         assert_eq!(g.zones[0].delay, 0.39);
-        let target = if lock == 0 { 2 } else { 1 };
+        let target = if heading == side { 2 } else { 1 };
         assert!(events(&g, Fx::Damage).any(|e| e.id == target && e.b == 4.));
         assert_eq!(events(&g, Fx::Damage).filter(|e| e.b == 3.).count(), 0);
         finish_art(&mut g);
@@ -1172,3 +1171,6 @@ fn holding_the_art_button_recasts_once_per_cooldown() {
         assert_eq!(count(&g, Fx::Burst), [3, 15, 12][weapon]);
     }
 }
+
+#[path = "order_tests.rs"]
+mod orders;

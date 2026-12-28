@@ -47,7 +47,7 @@ Read `stats(s).perks & (1 << i)`. All are boolean flags.
 7. Echo replays two extra attacks.
 8. First lethal blow each room leaves 1 HP instead.
 9. Abbot charm. Perfect parry bursts in an area.
-10. Widow charm. Roll releases a homing needle.
+10. Widow charm. Rolling fires a needle along your aim.
 11. Regent charm. Combo finisher sends a ghost slash.
 
 ## Measuring the economy

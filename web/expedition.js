@@ -53,7 +53,7 @@ export function tickMaze(g){
       checkpoint(g,cell,16,11)
       g.ui.live?.intro(seals[id]+' seal restored',q.seals.length+' / 3   ·   +16 silver')
     }
-    g.view.lock=0;g.soundscape();return
+    g.soundscape();return
   }
   const i=o.patrols.indexOf(cell)
   if(i!==-1&&!q.patrols.includes(i)&&D.distance(d.hero,cellCenter(cell))<3.65)startFight(g,cell,i,true)

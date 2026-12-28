@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 const errors=[]
-const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:[process.env.NO_GL?'--disable-webgl':'--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 try{
   await mkdir('tests/output',{recursive:true})
   const page=await browser.newPage({offline:true,viewport:{width:+process.env.W||1170,height:+process.env.H||750}})
@@ -59,11 +59,12 @@ try{
       const dx=(f.x-h.x)/dist,dz=(f.z-h.z)/dist
       const step=win&&dist>1.8?1:0
       const buttons=!win?0:d.flasks&&h.hp<46?64:d.focus>=100&&!d.ghost?32:
-        d.leap===0&&d.stamina>=18&&dist<8?16:d.skill===0&&dist<4&&d.stamina>=20?256:dist<3.5?1:0
+        d.leap===0&&d.stamina>=18&&dist>3.8&&dist<8?16:d.skill===0&&dist<4&&d.stamina>=20?256:dist<3.5?1:0
       g.stage.ready=false
-      g.play(1/90,{mx:step*dx,mz:step*dz,dx,dz,buttons,lock:1},false)
+      g.play(1/90,{mx:step*dx,mz:step*dz,dx,dz,buttons,camX:dx,camZ:dz},false)
       if(toPhase&&f.enraged){
-        g.view.eye.x=h.x;g.view.eye.z=h.z;g.view.yaw=Math.atan2(dx,-dz);g.view.camDist=5
+        if(g.view.eye)Object.assign(g.view.eye,{x:h.x,z:h.z})
+        g.view.yaw=Math.atan2(dx,-dz);g.view.camDist=5
         g.play(1/60);break
       }
     }

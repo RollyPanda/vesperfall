@@ -41,7 +41,19 @@
 .foe .tele.violet{background:#2a174ae3;border-color:#e18af1;box-shadow:0 0 16px #bb53e28c}
 .foe .down{color:#ffda88}
 .focus-pin{width:.85em;aspect-ratio:1;transform:rotate(45deg);border:2px solid var(--gold);box-shadow:0 2px 5px #091123;background:#070e17cf}
-.warning-arrow{font-size:1.75em;color:#ff8368;filter:drop-shadow(0 0 9px #ff4545)}
+/* Threats use the same crimson / violet language as the floor markings.
+   The rim follows time to contact in the simulation, including hit stops. */
+#world-labels>.threat{--edge:#ff8065;--core:#791a1f;--flare:#fa3f2d8c;transform:translate(-50%,-50%);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;color:#fff3d7;background:radial-gradient(var(--core),#200f1a 78%);box-shadow:0 0 0 1px #110715,inset 0 0 0 1px #f7deb594,0 1px 6px #020713,0 0 14px var(--flare);z-index:1}
+#world-labels>.threat.violet{--edge:#e2a5ff;--core:#59288c;--flare:#c558ff94}
+.threat .rim{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:var(--edge);stroke-width:2.7}
+.threat .rim circle{transform:rotate(-90deg);transform-origin:center;stroke-dasharray:100;stroke-dashoffset:var(--wait)}
+.threat .rim path{transform:rotate(var(--turn));transform-origin:center;fill:var(--edge);stroke:#170f1b;stroke-width:1.2;stroke-linejoin:round;filter:drop-shadow(0 0 3px var(--flare))}
+.threat .glyph{width:53%;height:53%;stroke-width:2}
+.threat b{font-size:clamp(10px,min(.94vw,1.58vh),15px);line-height:1;color:#fffbe4}
+.threat.floor .rim path,.threat.urgent .glyph,.threat:not(.urgent) b{display:none}
+#world-labels>.threat.urgent{box-shadow:0 0 0 2px var(--edge),0 0 0 3px #110715,0 0 19px 3px var(--flare)}
+.threat.urgent .rim{stroke:#ffedb0}
+.threat.urgent .rim path{fill:#ffedb0}
 .sign{font-weight:700;line-height:1.45;color:#fff3d4;font-size:1em;padding:.33em 1.1em;background:linear-gradient(90deg,transparent,#08111de8 15%,#08111de8 85%,transparent)}
 #floats>span{position:absolute;transform:translate(-50%,-50%);color:#fffaed;font-size:1.5em;font-weight:700;line-height:1;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 7px #000}
 #floats .crit,#floats .parry{color:#ffe594;font-size:1.86em}
@@ -101,3 +113,20 @@
  .chapter{max-width:30vw}.chapter h3{white-space:normal}.pool b{display:none}
  #boss{top:18vh;width:46vw}#tutorial{max-width:76vw}.hotbar{gap:.65em}
 }
+
+/* Player intent and short-lived class powers. */
+.class-flag{position:absolute;top:calc(3.75vh + 5.94em);left:calc(var(--fringe) + 5.7em);color:var(--accent);display:flex;align-items:center;gap:.52em;font-weight:700;letter-spacing:.06em}
+.class-flag span:not(:empty){color:#fff3d7;letter-spacing:.02em;font-size:.9em;margin-left:.48em;padding:.2em .57em;background:#081321d6;border-left:1px solid var(--accent)}
+.ability.power{color:#ffc4b6}
+.power.ready .ability-face{background:radial-gradient(ellipse at 50% 88%,#a33f29,#4b2120 64%,#201820)}
+.power.empowered .ability-face{border-color:#ffe589;box-shadow:0 0 13px #ff6f26,inset 0 0 16px #ff6633}
+.bearing{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bearing path{fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-width:1.7;filter:drop-shadow(0 1px 1px #03060c)}
+#aim-line{stroke:#ffebbbba;stroke-dasharray:4 6}
+#aim-head{stroke:#ffdda0;stroke-width:2.15}
+#land-ring{stroke:#93fff5;fill:#249e9b17;stroke-width:2;stroke-dasharray:10 5}
+#land-ring.spent{stroke:#ff8771;fill:#9a242414}
+#hud .reticle{width:clamp(25px,2.2vw,43px);background:none;transform:translate(-50%,-50%);border:none;color:#fff6d9;z-index:4;pointer-events:none;filter:drop-shadow(0 0 2px #05040a) drop-shadow(0 1px 1px #000)}
+.reticle svg{display:block;width:100%;height:100%}
+#hud .reticle.charged{color:#ffb25a;filter:drop-shadow(0 0 4px #ff963c) drop-shadow(0 1px 1px #000)}
+@media(max-width:830px){#hud .hotlinks{display:none}}

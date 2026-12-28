@@ -71,6 +71,79 @@ const AIM=[-.132,.513,.262,.227,.029,PI,-.22,.065,.025,.096,-.046,.026]
 const MAGIC=[-.657,.632,.275,-.264,.954,.052,-.415,-.108,-.08,.06,-.141,-.09]
 const RELEASE=[-.425,.293,.601,-.029,.402,.026,.107,.255,-.008,.053,.173,-.017]
 const DRINK=[-.353,.024,.176,-1.43,-.321,.09,-.102,-.12,.015,.015,-.028,-.017]
+// Alternate paired dagger cuts use mirrored shoulder and weight transfers.
+const KNIVES=[
+  [-.595,.371,-.257,-1.31,.257,-.76,-.744,-.078,.102,.148,-.112,-.084],
+  [-.138,.267,.621,-.19,.097,-1.33,.232,.217,-.078,.166,.254,-.021],
+  [.148,.091,.393,1.55,-.28,-1.31,.852,.338,-.126,.201,.222,.104]
+]
+const CROSS=[
+  [-.563,.591,-.113,-1.131,.45,-.618,-.036,-.106,.064,.191,-.131,-.006],
+  [-.151,.289,.615,.189,.166,-.935,0,.263,.001,.175,.245,.005],
+  [.115,.081,.381,1.179,-.091,-1.211,.146,.367,-.113,.271,.25,.091]
+]
+const RETRACT=[-.463,.174,.311,-.806,.436,.423]
+const PIKE=[
+  [-.434,.139,.087,1.138,.209,.132,-.936,-.111,.124,.166,-.147,-.071],
+  [-.014,.227,.259,1.039,.109,.103,-1.039,.161,-.041,.136,.263,.018],
+  [.018,.203,.264,1.125,.07,.114,-1.137,.221,-.092,.211,.353,.036]
+]
+const AEGIS=[.431,.242,.402,.31,1.39,.409]
+const BLOCK=[.147,.327,.583,.19,1.44,.37]
+const BOWPOSE=[-.18,.346,.307,.181,.52,.235,-1.056,.016,.015,.087,.024,.024]
+const BOWGRIP=[.597,.477,.518,0,0,0]
+const REST=[.398,.117,.336,.413,1.397,.24]
+const BATTLE_CRY=[
+  [-.411,.771,.229,-.435,1.12,.29,-.318,-.172,.029,.108,-.041,-.056],
+  [-.333,.642,.372,-.377,1.311,.079,-.477,-.107,.006,.136,-.113,-.031],
+  [-.639,.356,.163,-1.461,.133,.02,-.517,-.121,.042,.114,-.054,.017],
+  [-.612,.412,-.166,-1.883,.281,-.244,-.13,.453,.074,.317,-.11,-.013],
+  [-.327,.265,.41,1.594,.829,.153,-.528,-.129,.063,.105,-.06,-.018]
+]
+// Display stances for the selection portraits use the exact in-game skeleton.
+const PORTRAITS=[
+  [-.341,.191,.328,-.577,1.183,-.144,-.167,.046,.028,.029,0,.023],
+  [-.5,.194,.317,-.31,1.11,-.628,.016,.083,-.021,.077,-.04,.009],
+  BOWPOSE,
+  [-.457,.134,.234,-1.046,-.904,.083,-.395,.286,.086,.172,.04,-.035],
+  [-.358,-.033,.235,.346,1.209,-.216,.021,.083,-.091,.053,-.056,.023]
+]
+
+function rangedControl(b,data){
+  // Solve the grip first in ribcage space. Its transform gives the nocking
+  // point for the other palm and the two dynamic bowstring segments.
+  const orient=new T.Euler(0,0,0,'YXZ'),rot=new T.Quaternion(),aiming=new T.Quaternion()
+  const target=new T.Vector3(),reach=new T.Vector3()
+  const shoulder=b.arm1.position
+  const rest=data.bowRest
+  return (xHand,xQ,yHand,yQ,lift,draw,recoil,released,flask,tuck,sway)=>{
+    const cant=.019+sway*.12
+    orient.set(-.173-.59*tuck,.403,.423+1.03*tuck,'YXZ')
+    rot.setFromEuler(orient)
+    yQ.copy(rot)
+    // Compensate the ribcage twist so the shaft is parallel to the shot
+    // direction at full draw even while the player is sidestepping.
+    orient.set(-.087*recoil,0,cant,'YXZ')
+    rot.copy(b.hips.quaternion).multiply(b.body.quaternion).invert()
+    aiming.setFromEuler(orient)
+    yQ.slerp(rot.multiply(aiming),lift)
+    reach.subVectors(yHand,shoulder).clampLength(0,.646)
+    yHand.copy(shoulder).add(reach)
+    b.bow.scale.setScalar(Math.max(.0001,1-flask))
+    b.arrow.scale.setScalar(released?.0001:Math.max(.0001,lift))
+    b.nock.position.z=mix(rest,-.701,draw)
+    b.bowLimb1.rotation.x=-draw*.155
+    b['bowLimb-1'].rotation.x=draw*.155
+    target.copy(b.nock.position).applyQuaternion(yQ).add(yHand)
+    // The string springs home before the draw hand follows it.
+    if(recoil>0){
+      reach.set(-.08*recoil,.036*recoil,-.585*recoil).applyQuaternion(yQ)
+      target.add(reach)
+    }
+    xHand.lerp(target,lift)
+    xQ.slerp(yQ,lift)
+  }
+}
 
 function pose(to,source,w){
   for(let i=0;i<source.length;i++)to[i]=mix(to[i],source[i],w)
@@ -162,14 +235,15 @@ function armControl(b,s){
 }
 
 export function humanMotion(b,options,data){
-  const {kind,weapon}=options
-  const hero=kind==='hero', twin=kind==='duelist'
+  const {kind,weapon,role=0}=options
+  const hero=kind==='hero',paladin=role===1,ranger=role===2,assassin=role===3,lancer=role===4
+  const twin=kind==='duelist'||assassin
   const hammer=kind==='maul'||kind==='abbot'
-  const great=hero&&weapon===2||kind==='regent'
-  const spear=hero&&weapon===1
+  const great=hero&&role===0&&weapon===2||kind==='regent'
+  const spear=hero&&role===0&&weapon===1
   const bow=kind==='archer'
   const caster=data.floating
-  const two=bow||spear||great||hammer
+  const two=bow||spear||great||hammer||lancer
   const {hips,body,head}=b
   const right=armControl(b,-1), left=armControl(b,1)
   const legs=caster?null:[legControl(b,-1),legControl(b,1)]
@@ -177,6 +251,7 @@ export function humanMotion(b,options,data){
   const xQ=new T.Quaternion(),yQ=new T.Quaternion(),inv=new T.Quaternion()
   const e=new T.Euler(0,0,0,'YXZ')
   const aux=new T.Quaternion()
+  const drawBow=ranger?rangedControl(b,data):null
   const r=new Float32Array(12),l=new Float32Array(6)
   const priorR=new Float32Array(12),priorL=new Float32Array(6)
   let cycle=0,prior='idle',charged=0,art=false,enemyClip=0
@@ -209,10 +284,15 @@ export function humanMotion(b,options,data){
     const scale=Math.hypot(later,forward)||1
     const f=forward/scale,lateral=later/scale
     let tuck=0,roll=0,air=0,dead=0,spin=0,glide=0,cast=0
+    let draw=0,liftBow=0,recoilBow=0,released=false
     let neck=0,twist=0,stance=0,hold=two?1:0,ground=0,shield=0,flask=.0001
     const w=.013*u+.024*step
     // Neutral guard. Each class carries its centre of mass differently.
-    if(bow)r.set([-.177,.223+w,.33,.566,.537+.076*u,PI-.45])
+    if(paladin)r.set([-.519,.232+w,.261,-.532,.864+.08*u,-.831])
+    else if(lancer)r.set([-.331,.073+w,.291,1.076,.438-.074*step,.087])
+    else if(ranger)r.set([-.368,.024+w,.173-.11*step,-1.291,-.347,.34])
+    else if(assassin)r.set([-.512,.034+w,.119-.16*step,-1.045,-.366,.76])
+    else if(bow)r.set([-.177,.223+w,.33,.566,.537+.076*u,PI-.45])
     else if(caster)r.set([-.587-.077*v,.188+.063*u,.257,-.57,1.356+.064*v,.082])
     else if(spear)r.set([-.332,.061+w,.235,1.031,.486-.092*step,.068])
     else if(great||hammer)r.set([-.193,.224+w,.381,-2.355,.474-.066*step,.078])
@@ -226,14 +306,52 @@ export function humanMotion(b,options,data){
     r[9]=(twin?.097:.036)+.025*run
     r[10]=-.013+.009*v
     r[11]=.019*u-.027*step+.022*(1-run)
-    if(caster)l.set([.48+.067*sin(1.96*t),.236+.091*v,.319,.065,1.39,.007])
+    if(paladin){l.set(AEGIS);l[1]+=w;l[2]-=.123*step}
+    else if(ranger){l.set(REST);l[1]+=w;l[2]-=.122*step}
+    else if(assassin)l.set([.477,.13-w,.331+.136*step,1.214,.438,-.761])
+    else if(caster)l.set([.48+.067*sin(1.96*t),.236+.091*v,.319,.065,1.39,.007])
     else if(twin)l.set([.444,.17-w,.412,.216,.666,-.92])
     else if(hero)l.set([.319+.116*run,.061+.186*max(0,-step)+.029*v,.372-.222*step,.197,1.321,.195])
     else l.set([.314+.056*run,.238+.116*max(0,-step)+.024*v,.414-.218*step,.197,1.16,.123])
-    if(action==='charge'){
+    if(hero&&action==='portrait'){
+      r.set(PORTRAITS[role])
+      if(paladin){l.set(AEGIS);shield=.657}
+      if(ranger){l.set(BOWGRIP);liftBow=draw=1}
+      if(assassin)l.set([.291,.226,.49,.133,.946,.612])
+      if(lancer)hold=0
+      stance=.52
+    }else if(ranger&&(ready||action==='cast'||recover)){
+      // Fallen Archers loose their arrows 15% into Cast. Carry the
+      // bowstring through windup, release and recovery as one movement.
+      liftBow=ready?smooth(0,.48,h):recover?1-smooth(0,.9,h):1
+      draw=ready?smooth(.06,.93,h):recover?0:1-smooth(.12,.2,h)
+      released=recover||(!ready&&h>=.15)
+      recoilBow=released&&!recover?sin(PI*clamp((h-.15)/.61)):0
+      pose(r,BOWPOSE,liftBow);pose(l,BOWGRIP,liftBow)
+      l[2]-=.057*recoilBow;r[7]-=.043*recoilBow
+      if(pattern==='rain')r[7]-=.39*liftBow
+      stance=liftBow;cast=recoilBow
+    }else if(ranger&&(action==='charge'||action==='light'||action==='heavy')){
+      const drawTime=action==='charge',heavy=action==='heavy'
+      if(drawTime)charged=smooth(0,.37,h)
+      const carry=heavy?charged:0
+      const loose=drawTime?0:smooth(.397,.461,h)
+      const lower=drawTime?0:smooth(.658,1,h)
+      liftBow=(drawTime?charged:mix(smooth(0,.246,h),1,carry))*(1-lower)
+      draw=drawTime?smooth(.055,.928,h):mix(smooth(.073,.378,h),1,carry)*(1-loose)
+      recoilBow=loose*(1-lower)
+      released=!drawTime&&h>=.4
+      pose(r,BOWPOSE,liftBow);pose(l,BOWGRIP,liftBow)
+      l[1]+=.016*recoilBow;l[2]-=.062*recoilBow
+      r[9]+=.033*recoilBow;r[7]-=.043*recoilBow
+      neck=-.02*liftBow
+      stance=liftBow;cast=recoilBow
+    }else if(action==='charge'){
       charged=smooth(0,.487,h)
-      pose(r,OVER,charged)
-      pose(l,LEAN,.93*charged)
+      pose(r,lancer?PIKE[0]:assassin?CROSS[0]:OVER,charged)
+      if(assassin){
+        pose(l,[.563,.591,-.113,1.131,.45,.618],charged)
+      }else if(!paladin)pose(l,LEAN,.93*charged)
       r[4]+=.028*sin(t*29)*charged
       r[9]+=.059*charged*sin(PI*h)
       stance=.79*charged
@@ -274,7 +392,7 @@ export function humanMotion(b,options,data){
       const heavy=action==='heavy'
       // Recover carries combo=0 in the snapshot. Remember the actual arc.
       if(enemy&&!recover)enemyClip=MELEE[pattern]??(combo===1?1:0)
-      const index=enemy?enemyClip:heavy?(art&&spear?3:art&&!great?4:2):
+      const index=enemy?enemyClip:lancer?3:paladin?(heavy?2:combo%3):heavy?(art&&spear?3:art&&!great?4:2):
         combo===2?4:(spear&&combo===0?3:combo%3)
       const keys=CLIPS[index]||CLIPS[0]
       let x=0,w=1
@@ -288,11 +406,34 @@ export function humanMotion(b,options,data){
         x=h<.4?.5*clamp((h-.171)/.229):.5+.5*clamp((h-.4)/.207)
         w=mix(smooth(0,.171,h),1,charged)*(1-smooth(.632,1,h))
       }
-      arc(r,keys,x,w)
-      if(index===2)ground=w*smooth(.526,1,x)
-      pose(l,index===1?OPEN:LEAN,w)
-      if(index===0||index===1||index===4)pose(l,OPEN,smooth(.19,.56,x)*w)
-      if(twin){
+      if(lancer){
+        arc(r,PIKE,x,w)
+        const low=combo===1?-.146:combo===2?.075:0
+        r[1]+=low*w
+        r[9]+=w*(heavy?.081:.026)*sin(x*PI)
+      }else if(assassin){
+        const crossing=heavy||combo===2,offhand=combo===1&&!heavy
+        arc(r,crossing?CROSS:KNIVES,x,w)
+        pose(l,[.463,.174,.311,.806,.436,-.423],w)
+        if(crossing){
+          for(let i=0;i<6;i++)l[i]=mix(l[i],r[i]*(i===0||i===3||i===5?-1:1),w)
+        }else if(offhand){
+          for(let i=0;i<6;i++){
+            const palm=r[i]
+            r[i]=mix(palm,RETRACT[i],w)
+            l[i]=mix(l[i],palm*(i===0||i===3||i===5?-1:1),w)
+          }
+          for(const i of [6,8,11])r[i]*=1-2*w
+        }
+      }else{
+        arc(r,keys,x,w)
+        if(index===2)ground=w*smooth(.526,1,x)
+        if(!paladin){
+          pose(l,index===1?OPEN:LEAN,w)
+          if(index===0||index===1||index===4)pose(l,OPEN,smooth(.19,.56,x)*w)
+        }
+      }
+      if(twin&&!assassin){
         pose(l,[.457,.09,.218,1.423,.295,.92],w)
         pose(l,[.151,.274,.601,.026,-.101,.82],w*sin(PI*x))
       }
@@ -301,7 +442,7 @@ export function humanMotion(b,options,data){
         hold*=1-w
       }
       stance=w;cast=w*sin(PI*x)
-      if(index===4&&hero){
+      if(index===4&&hero&&!assassin){
         // Spin on the lead foot through the follow-through, carrying the
         // scarf and free hand in a broad counterbalance.
         spin=TAU*smooth(.437,.957,h)
@@ -328,7 +469,7 @@ export function humanMotion(b,options,data){
       const parry=action==='parry'
       const w=parry?smooth(0,.207,h)*(1-smooth(.57,1,h)):smooth(0,.84,h)
       pose(r,GUARD,w)
-      pose(l,SHIELD,w)
+      pose(l,paladin?BLOCK:SHIELD,w)
       if(parry){
         const reach=sin(PI*h)*w
         l[2]+=.156*reach
@@ -350,10 +491,14 @@ export function humanMotion(b,options,data){
       }
       r[9]+=.115*sin(PI*clamp(h/.221))+.077*fall*(1-recover)
       stance=fall*(1-recover);cast=air;ground=fall*(1-recover)
-      if(spear)hold*=1-lift*(1-recover)
+      if(spear||lancer)hold*=1-lift*(1-recover)
     }else if(action==='echo'){
       const w=smooth(0,.182,h)*(1-smooth(.631,1,h))
-      if(hero){
+      if(hero&&combo===3){
+        pose(r,BATTLE_CRY[role],w)
+        pose(l,paladin?BLOCK:OPEN,w)
+        neck=-.108*w
+      }else if(hero){
         pose(r,[-.655,.286,.313,-1.397,.016,-1.09,.126,.031,.082,.097,.076,.01],w)
         pose(l,OPEN,w)
         spin=TAU*smooth(.062,.852,h)
@@ -410,7 +555,7 @@ export function humanMotion(b,options,data){
     }
     // Land each weapon at the flagstones with its own reach.
     if(ground>0){
-      const rise=hammer?.231:spear?.168:great?.133:0
+      const rise=hammer?.231:lancer?.241:spear?.168:great?.133:0
       r[4]+=(rise+.014)*ground
     }
     const sway=run*step*.117
@@ -433,19 +578,30 @@ export function humanMotion(b,options,data){
     yHand.fromArray(l)
     yQ.setFromEuler(e.set(PI/2-l[4],l[3],0)).multiply(aux.setFromAxisAngle(UP_AXIS,l[5]))
     if(hold>.001){
-      const separation=bow?.279:spear?.523:hammer?-.29:-.241
+      const separation=bow?.279:lancer?.487:spear?.523:hammer?-.29:-.241
       anchor.set(0,separation,0).applyQuaternion(xQ).add(xHand)
       yHand.lerp(anchor,hold)
       yQ.slerp(xQ,hold)
     }
+    if(paladin){
+      // Keep the shield facing outwards as the hammer passes over the arm.
+      const side=1-shield
+      const cant=.733*side-.076*step
+      const shieldQ=aux.copy(hips.quaternion).multiply(body.quaternion).invert()
+      yQ.copy(shieldQ).multiply(inv.setFromEuler(e.set(-.174*side,cant,-.118*side)))
+      b.kite.scale.setScalar(max(.0001,1-flask))
+    }
+    if(drawBow)drawBow(xHand,xQ,yHand,yQ,liftBow,draw,recoilBow,released,flask,tuck,u)
     right(xHand,xQ)
     left(yHand,yQ)
-    if(shield>0){
+    if(shield>0&&!paladin){
       aux.setFromAxisAngle(UP_AXIS,-1.075*shield)
       b.elbow1.quaternion.multiply(aux)
       b.hand1.quaternion.premultiply(aux.invert())
     }
     hanging(b,r[7],r[6]+lateral*.3,t,run,cast+dead*.85)
+    if(b.plume)b.plume.rotation.set(
+      .277*run+.126*cast+.074*sin(4.6*t),.168*cos(2.72*t)-.253*r[6],-.046*v+.17*step)
     if(b.crown){
       b.crown.rotation.set(.113*sin(t*1.2),.163*cos(t*1.34),t*.158+cast*.313+(enraged?t*.583:0))
     }

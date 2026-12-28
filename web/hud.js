@@ -1,8 +1,10 @@
 import {cellCenter,where,blocked,mayDelve,seals} from './maze.js'
 import {art,icon,kbd,insignia,label,num} from './glyphs.js'
 import {BIOMES,ENEMIES,distance,ROUTES,routeName} from './descent.js'
-import {worldPalette} from './world.js'
 import {toneWords} from './props.js'
+import {current,pointsReady} from './classes.js'
+import {reticle,drawGuide} from './guide.js'
+import {covered,Threats} from './threat.js'
 import {points} from './armory.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -10,22 +12,31 @@ const field=(id,name)=>`<div class="pool ${id}"><i id="${id}-fill"></i><span id=
 const action=(key,id,i,name)=>`<div class="ability ${id}" id="${id}"><div class="ability-face"><div>${i}</div><i></i><span></span></div>${kbd(key)}<small>${name}</small></div>`
 const setText=(el,t)=>{t=String(t);if(el.textContent!==t)el.textContent=t}
 const setHTML=(el,h)=>{if(el._html!==h){el.innerHTML=h;el._html=h}}
-function side(p,x,z){
-  const a=p.view.direction()
-  return (x-p.data.hero.x)*-a.z+(z-p.data.hero.z)*a.x
+const tells={},badges={}
+for(const kind of ['blade','bow','dodge']){
+  const roll=kind==='dodge',word=roll?'ROLL':'NOW'
+  const badge=`<svg class="rim" viewBox="0 0 40 40" aria-hidden="true">
+    <circle cx="20" cy="20" r="18" pathLength="100"/>
+    <path d="M8 -1 20 -12 32 -1 20 -5Z"/></svg>`
+  badges[kind]=badge+icon(kind,19)+'<b>'+word+'</b>'
+  const open=`<b class="tele${roll?' violet':''}">${icon(kind,15)}`
+  tells[kind]=open+'</b>'
+  tells[kind+'-now']=open+word+'</b>'
 }
 export class HUD{
   constructor(g,root){
     this.g=g;this.root=root;this.labels=new Map();this.pops=[]
+    this.threats=new Threats();this.seen=new Set()
   }
   setup(){
     const g=this.g,r=g.room
     if(!r)return
     this.labels.clear();this.pops=[]
-    const technique=g.technique(g.stats.weapon)
+    const technique=g.technique(g.stats.weapon),role=current(g.kit)
     this.root.innerHTML=`<div class="hud-fade"></div>
     <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.kit.armory.level}</b></div>
       <div class="meters">${field('blood','HP')+field('vigor','STA')+field('spirit','FOCUS')}</div></div>
+    <div class="class-flag" style="--accent:${role.color}">${icon(role.icon,15)}${role.name}<span id="class-buff"></span></div>
     <section class="chapter"><div><span>${r.remnant?'ECHO DUEL':r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
       <h3>${r.maze||r.remnant||r.practice?r.name:BIOMES[r.biome]}</h3><p id="objective"></p></div><div class="chapter-rune">${icon(r.route.icon,25)}</div></section>
     <div id="boss"></div><div id="world-labels"></div><div id="floats"></div><div id="prompt"></div>
@@ -38,11 +49,12 @@ export class HUD{
       ${action('Space','dodge',icon('dodge',26),'Roll')}
       ${action('E','leap',icon('leap',28),'Skyfall')}
       ${action('R','skill',icon(technique[2],28),technique[0])}
+      ${action('G','power',icon(role.power[2],28),role.power[0])}
       ${action('Q','echo',icon('echo',27),'Echo')}
     </div>
     <div class="hotlinks">${kbd('M')} ${r.remnant?'Moves':r.practice?'Practice':'Map'} ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
     <canvas class="radar" width="248" height="248"></canvas><div id="tutorial"></div>
-    <div class="reticle" hidden></div>`
+    ${reticle}`
     this.el=Object.fromEntries([...this.root.querySelectorAll('[id]')].map(n=>[n.id,n]))
     this.map=this.root.querySelector('.radar')
     this.dot=this.root.querySelector('.reticle')
@@ -53,7 +65,7 @@ export class HUD{
   status(){
     if(!this.el||!this.g.room)return
     this.stats=this.g.stats
-    const n=points(this.g.kit.armory)
+    const n=points(this.g.kit.armory)+pointsReady(this.g.kit.armory)
     setText(this.el.unspent,n?'+'+n:'')
     setText(this.el['potion-heal'],'Restores '+num(this.stats.flask)+' HP')
     setText(this.el.lv,this.g.kit.armory.level)
@@ -80,7 +92,10 @@ export class HUD{
       el.style.setProperty('--cool',clamp(v/total,0,1)*360+'deg')
       setText(el.querySelector('span'),v>.001?(t??Math.ceil(v)):'')
     }
-    ability('leap',d.leap,6.2);ability('skill',d.skill,[7.5,6.5,8][s.weapon])
+    ability('leap',d.leap,6.2);ability('skill',d.skill,s.role?7.5:[7.5,6.5,8][s.weapon])
+    ability('power',d.power,16)
+    this.el.power.classList.toggle('empowered',d.buff>0)
+    setText(this.el['class-buff'],d.buff>0?current(this.g.kit).power[0]+' · '+d.buff.toFixed(1)+' s':'')
     ability('dodge',d.roll,.69,'');ability('echo',100-d.focus,100,Math.floor(d.focus)+'%')
   }
   radar(d,stage){
@@ -129,33 +144,37 @@ export class HUD{
     if(m.className!==cls)m.className=cls
     m.style.left=pt.x.toFixed(1)+'px';m.style.top=pt.y.toFixed(1)+'px'
     setHTML(m,html)
+    return m
   }
   paintWorld(d,s){
-    const g=this.g,v=g.view,b=d.hero,r=g.room,seen=new Set()
+    const g=this.g,v=g.view,b=d.hero,r=g.room,seen=this.seen,threats=this.threats
+    seen.clear()
+    threats.begin(d,r,v,this.stats.parry||0,this.el.cue.hasChildNodes(),
+      this.el.prompt.hasChildNodes()||this.el.tutorial.hasChildNodes())
     let boss=null
     for(const f of d.foes){
-      if(f.hp<=0||f.kind==='urn'||blocked(r,b,f))continue
+      if(f.hp<=0||f.kind==='urn')continue
       if(f.boss)boss=f
-      const wind=f.action==='windup'
-      const locked=v.lock===f.id
+      if(covered(r,b,f))continue
       const ht=v.actors.get(f.id)?.height??2.45
       const point=v.project(f.x,ht+.39+f.y,f.z)
+      const tell=threats.foe(f,point)
+      if(point.behind||point.x<8||point.x>v.w-8||point.y<0||point.y>v.h)continue
       const distanceToHero=distance(f,b)
-      if(point.behind||point.x<8||point.x>v.w-8||point.y<0){
-        if(wind&&distanceToHero<f.range+2){
-          const right=side(g,f.x,f.z)>0
-          this.mark(f.id,{x:right?v.w-48:48,y:v.h*.51},right?'▶':'◀','warning-arrow',seen)
-        }
-        continue
-      }
       const hp=f.hp/f.max*100,armor=f.poise/f.maxPoise*100
-      const wide=['cleave','nova','rain','siphon'].includes(f.pattern)
-      const head=wind?`<b class="tele ${wide?'violet':''}">${icon(wide?'dodge':'blade',15)}${f.phase>.74?wide?'DODGE':'NOW':''}</b>`:
-        f.action==='stagger'?'<b class="down">STAGGER</b>':locked||f.elite||f.kind==='beacon'?`<b>${f.elite?'Elite ':''}${ENEMIES[f.kind][0].split(',')[0]}</b>`:''
-      const bars=!f.boss&&(f.hp<f.max||locked||f.elite||distanceToHero<8)
-      if(!bars&&!head&&!locked)continue
-      this.mark(f.id,point,head+(bars?`<div class="foe-meter"><i style="width:${hp}%"></i><u style="width:${armor}%"></u></div>`:'')+
-        (locked?'<div class="focus-pin"></div>':''),'foe'+(f.elite?' elite':''),seen)
+      const head=tell?tells[tell]:
+        f.action==='stagger'?'<b class="down">STAGGER</b>':f.elite||f.kind==='beacon'?`<b>${f.elite?'Elite ':''}${ENEMIES[f.kind][0].split(',')[0]}</b>`:''
+      const bars=!f.boss&&(f.hp<f.max||f.elite||distanceToHero<10)
+      if(!bars&&!head)continue
+      this.mark(f.id,point,head+(bars?`<div class="foe-meter"><i style="width:${hp}%"></i><u style="width:${armor}%"></u></div>`:''),'foe'+(f.elite?' elite':''),seen)
+    }
+    let n=0
+    for(const t of threats.finish()){
+      const cls='threat'+(t.kind==='dodge'?' violet':'')+(t.urgent?' urgent':'')+(t.floor?' floor':'')
+      const m=this.mark('danger'+n++,t,badges[t.kind],cls,seen)
+      m.style.width=threats.size+'px'
+      m.style.setProperty('--turn',t.turn.toFixed(3)+'rad')
+      m.style.setProperty('--wait',Math.round(t.time*100))
     }
     setHTML(this.el.boss,boss?`<h3>${ENEMIES[boss.kind][0]}</h3>
       <div><i style="width:${boss.hp/boss.max*100}%"></i><u style="width:${boss.poise/boss.maxPoise*100}%"></u></div>
@@ -217,14 +236,14 @@ export class HUD{
     setHTML(this.el.prompt,prompt)
     const hints=g.save.settings.tips
     let text=''
-    if(!prompt&&s.ready&&hints)text=`${kbd('W A S D')} Move to begin ${kbd('J')} or click to strike ${kbd('H')} Controls`
-    else if(!prompt&&hints&&r.depth===1&&s.age<13)text=`${kbd('J')} Combo ${kbd('Shift')} Parry ${kbd('Space')} Roll ${kbd('Tab')} Lock on`
+    if(!prompt&&s.ready&&hints)text=`${kbd('W A S D')} Move  ·  Aim with mouse and click to strike  ·  ${kbd('V')} Mouse look  ·  ${kbd('H')} Controls`
+    else if(!prompt&&hints&&r.depth===1&&s.age<13)text=`${kbd('Shift')} Parry ${kbd('Space')} Roll ${kbd('G')} Class power ${kbd('← →')} Turn`
     else if(!prompt&&hints&&r.type==='ward'&&s.age<6)text='Shatter the violet wardstone to remove enemy protection.'
     else if(!prompt&&hints&&r.type==='meteor'&&s.age<5)text='Step outside the violet circles before they burst.'
-    else if(!prompt&&hints&&r.depth===2&&s.age<9)text=`${kbd('E')} Leap ${kbd('R')} Weapon art ${kbd('Q')} Echo at full focus`
+    else if(!prompt&&hints&&r.depth===2&&s.age<9)text=`${kbd('Tab')} Preview leap ${kbd('E')} Leap forward ${kbd('R')} Weapon art ${kbd('Q')} Echo`
     setHTML(this.el.tutorial,text)
     setText(this.el.objective,objective)
-    this.dot.hidden=!document.pointerLockElement
+    drawGuide(this,d,s)
     setHTML(this.el.chain,d.streak>2&&d.streakTime>0?`<b>${d.streak}</b><span>HIT CHAIN</span><i style="transform:scaleX(${d.streakTime/2.8})"></i>`:'')
     const counter=d.counter>0?'Riposte ready':h.action==='charge'?(h.phase>=.95?'Fully charged':'Charging'):d.hero.hp<=d.hero.max*.22&&d.flasks?'C  ·  Heal':''
     setText(this.el.cue,counter)
@@ -269,7 +288,7 @@ export class HUD{
   draw(d,s,dt){
     this.paintBars(d)
     if(s.dead){this.root.classList.add('dead');return}
-    this.paintWorld(d,s);this.paintPrompt(d,s)
+    this.paintPrompt(d,s);this.paintWorld(d,s)
     this.radar(d,s);this.effects(d,dt)
   }
 }

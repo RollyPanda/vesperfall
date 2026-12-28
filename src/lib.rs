@@ -7,6 +7,7 @@ mod api;
 mod arts;
 mod enemy;
 mod maze;
+mod orders;
 mod player;
 mod revenant;
 mod sim;

@@ -2,13 +2,15 @@ import bytes from '../target/wasm32-unknown-unknown/release/vesperfall.wasm'
 import {Engine,TICK} from './engine.js'
 import {createAudio} from './audio.js'
 import {Vault} from './save.js'
-import {GameView} from './view.js'
+import {prepareView,drawScene} from './presentation.js'
 import {Controls} from './controls.js'
 import * as D from './descent.js'
 import * as A from './armory.js'
+import * as C from './classes.js'
 import {excursionRoom,inMaze,mayDelve} from './maze.js'
 import {tickMaze,mazeInteract} from './expedition.js'
 import * as Echo from './echo.js'
+import {perilTick} from './peril.js'
 import {Interface} from './interface.js'
 import {createHall,PracticeMeter} from './training.js'
 
@@ -28,7 +30,7 @@ export class Game{
     this.ui=new Interface(this)
     this.input=new Controls(this,this.canvas)
     this.frame=this.frame.bind(this);this.next=0;this.last=0;this.bank=0;this.timeRate=1
-    this.mastery=this.save.book.mastery.slice()
+    this.watchCareer()
     this.fps=60;this.samples=0;this.averaged=0
     this.unload=()=>{
       if(this.dirty)this.store()
@@ -39,8 +41,17 @@ export class Game{
     window.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true})
     this.canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
+      if(this.view?.software)return
+      this.graphicsFailed=true
+      if(this.loading||!this.stage)return
       this.input.release()
-      this.ui.error('Chrome paused the graphics device. Reload to resume from your chamber checkpoint.')
+      try{
+        if(this.screen==='play'&&!this.stage.dead)this.panel('pause')
+        prepareView(this,true)
+        drawScene(this,0)
+      }catch(error){
+        this.ui.error('The display stopped. Reload to resume from your chamber checkpoint.',error)
+      }
     })
     this.ui.show('title')
     this.soundscape()
@@ -63,13 +74,38 @@ export class Game{
   }
   get look(){
     const arm=this.kit.armory,weapon=A.equipped(arm,'weapon')
-    return {weapon:weapon.weapon,dye:this.kit.settings.dye,tier:Math.min(5,weapon.rarity+Math.floor(arm.slots.weapon.rank/3))}
+    return {role:C.roleOf(this.kit),weapon:weapon.weapon,dye:this.kit.settings.dye,tier:Math.min(5,weapon.rarity+Math.floor(arm.slots.weapon.rank/3))}
+  }
+  watchCareer(){
+    this.mastery=this.save.book.mastery.slice()
+    this.level=this.save.armory.level
+  }
+  setRole(role){
+    if(this.stage||this.loading||!C.switchRole(this.save,role))return false
+    this.watchCareer()
+    this.store()
+    this.audio.sfx('equip')
+    return true
+  }
+  setPath(tier,choice){
+    // Class and general talents must use the same missing-health scaling.
+    if(!this.modify(()=>C.chooseTalent(this.kit,tier,choice)))return false
+    this.audio.sfx('learn')
+    return true
   }
   store(){
-    if(this.mastery)for(const [w,n] of this.save.book.mastery.entries()){
-      if(n>=D.MASTERY[1]&&this.mastery[w]<D.MASTERY[1])
-        this.ui.notify(D.MASTER_ARTS[w][0]+' unlocked  ·  Armory → Arts',5600,D.MASTER_ARTS[w][2])
-      this.mastery[w]=n
+    if(this.mastery){
+      const career=C.roleOf(this.save)!==0
+      for(const w of career?[0]:[0,1,2]){
+        const before=career?this.mastery.reduce((a,b)=>a+b,0):this.mastery[w]
+        if(D.skilled(this.save,w)&&before<D.MASTERY[1]){
+          const art=D.alternatives(this.save,w)[1]
+          this.ui.notify(art[0]+' unlocked  ·  Armory → Arts',5600,art[2])
+        }
+      }
+      if(C.TIERS.some(t=>this.level<t&&this.save.armory.level>=t))
+        this.ui.notify('New class talent  ·  Armory → Class',4500,C.current(this.save).icon)
+      this.watchCareer()
     }
     const medals=D.medals(this.save)
     const ok=this.vault.store(this.save)
@@ -123,6 +159,11 @@ export class Game{
       this.view.options=o
       if(k==='quality'){this.view.autoScale=1;this.view.resize()}
       if(this.room&&k==='dye')this.view.outfit(this.look)
+      if(k==='software'&&this.stage){
+        if(!v)this.graphicsFailed=this.warnedGraphics=false
+        prepareView(this,true)
+        drawScene(this,0)
+      }
     }
     this.store()
   }
@@ -135,7 +176,10 @@ export class Game{
     }
     const pre=D.sheet(this.save).hp
     if(!change(this.save.armory))return false
-    if(this.save.run)this.save.run.hp=Math.max(1,1+(this.save.run.hp-1)/(pre-1)*(D.sheet(this.save).hp-1))
+    if(this.save.run){
+      const max=D.sheet(this.save).hp
+      this.save.run.hp=quick(1,1+(this.save.run.hp-1)/(pre-1)*(max-1),max)
+    }
     this.rebuild()
     this.store()
     return true
@@ -156,9 +200,10 @@ export class Game{
     this.store();this.audio.sfx('start')
     return this.enter()
   }
-  practice(kind='dummy',ascended=this.hall?.ascended??false){
+  practice(kind='dummy',ascended=this.hall?.ascended??false,role=C.roleOf(this.kit)){
     if(this.loading)return
-    if(!this.training||this.hall.ascended!==ascended)this.hall=createHall(this.save,ascended)
+    if(!C.validRole(role))return
+    if(!this.training||this.hall.ascended!==ascended||C.roleOf(this.kit)!==role)this.hall=createHall(this.save,ascended,role)
     this.training=true
     this.practiceKind=kind
     this.practiceRun={depth:1,seed:7354,type:'practice',mode:'normal',flasks:3,oaths:[],energy:100,claimed:false,relics:[]}
@@ -176,10 +221,7 @@ export class Game{
       this.engine=await this.enginePromise
       if(!this.engine)throw this.failed
       await frames()
-      this.view??=new GameView(this.canvas,this.save.settings)
-      this.view.options=this.save.settings
-      this.view.enter(room,this.look)
-      this.view.resize()
+      prepareView(this)
       const s=this.stats
       this.engine.room(room,s,training||dueling?s.hp:r.hp,r.energy,r.flasks)
       this.tally=D.tally()
@@ -188,17 +230,18 @@ export class Game{
       this.stage={name,ready:dueling||room.maze||!r.claimed,excursion:room.maze?r.excursion:null,age:0,played:[],beat:-1,wave:0,cleared:false,ended:false,dead:false,loot:{x:0,z:room.startZ-3},
         delay:0,meteor:2.8,steps:0,hint:0,lastSafe:1}
       if(training)this.stage.meter=new PracticeMeter()
-      this.view.draw(this.data,this.stage,TICK)
+      drawScene(this,TICK)
       await frames()
       this.loading=false;this.resume()
       this.ui.arrival()
+      if(room.curse&&!r.claimed)this.ui.notify(room.curse.name+'  ·  '+room.curse.text,4800,room.curse.icon)
       if(r.pending)this.panel('reward')
       else if(!dueling&&r.claimed&&r.depth===12)this.panel('victory')
       if(this.vault.warning)this.ui.notify(this.vault.warning,6800)
     }catch(e){
       console.error(e)
       this.loading=false;this.stage=null
-      this.ui.error('The 3D renderer could not start. Open this file in current Chrome with graphics acceleration enabled.',e)
+      this.ui.error(this.failed?'The combat engine could not start. Open the downloaded game in current Chrome with WebAssembly enabled.':'This chamber could not open. Reload to try again from the saved checkpoint.',e)
     }
   }
   nextRoom(index){
@@ -247,21 +290,15 @@ export class Game{
       if(D.distance(p,prize)>1.72&&o.pillars.every(a=>D.distance(a,prize)>a.r+1.3))break
     }
     s.loot=prize
-    this.view.lock=0
     this.view.fx.ring(prize.x,prize.z,2.4,0xffd058,.72)
     this.view.fx.sparks.burst(prize.x,.75,prize.z,0xffda61,38,3)
     this.audio.sfx(secret?'secret':'clear')
     this.soundscape()
     this.ui.clear(grant,secret)
   }
-  lock(cycle=false){
-    if(this.stage.name==='gates'){this.panel('map');return}
-    const id=this.view.target(this.data,cycle)
-    if(id)this.audio.sfx('hover')
-  }
   recenter(){
     const {hero:h}=this.data
-    this.view.lock=0;this.view.yaw=Math.atan2(h.dx,-h.dz);this.view.pitch=0;this.view.free=0
+    this.view.yaw=Math.atan2(h.dx,-h.dz);this.view.pitch=0
   }
   number(k){
     const s=this.stage
@@ -349,7 +386,6 @@ export class Game{
     if(s.name==='duel'&&d.foes.every(f=>f.hp<=0)){
       if(!s.cleared){
         s.cleared=true;s.age=0;this.engine.wasm.control(3,0,0)
-        this.view.lock=0
         this.view.fx.ring(d.hero.x,d.hero.z,3.35,0xf59eff,.8)
       }
       if(s.age>.95)return Echo.settle(this,true)
@@ -364,6 +400,7 @@ export class Game{
     }
     if(s.name==='fight'){
       const alive=d.foes.filter(f=>f.hp>0&&f.enemy)
+      if(alive.length)perilTick(this,alive,dt)
       if(alive.length===0){
         const wave=this.room.waves[s.wave]
         if(wave){
@@ -429,7 +466,7 @@ export class Game{
     if(this.screen!=='play'||this.loading)return
     if(!d.events.length&&events.length)d.events=events
     if(render){
-      this.view.draw(d,s,dt)
+      drawScene(this,dt)
       this.ui.hud(d,s,dt)
     }
   }
@@ -443,7 +480,7 @@ export class Game{
       this.samples++;this.averaged+=real
       if(this.averaged>=2.6){
         this.fps=this.samples/this.averaged
-        if(this.save.settings.quality===1&&this.view.autoScale>.63&&this.fps<38){
+        if(!this.view.software&&this.save.settings.quality===1&&this.view.autoScale>.63&&this.fps<38){
           this.view.autoScale=Math.max(.62,this.view.autoScale-.12);this.view.resize()
         }
         this.samples=0;this.averaged=0

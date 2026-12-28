@@ -33,10 +33,11 @@ function pennon(g,x,y,z,w,h,phase){
   const {banner,bronze,p,biome}=g
   const N=10,M=15
   const at=(u,v,offset=0)=>{
+    const fray=Math.max(0,Math.sin(u*22.71+phase*6))**3
     const billow=Math.sin(phase+u*10+v*1.78)*(.044+v*.067)+.009*Math.sin(u*31+phase)
     return [
       x+(u-.5)*w+v*v*.19*Math.cos(phase),
-      y-h*(v-.07*v*v*Math.abs(u-.5)*2)-Math.sin(u*pi)*.12,
+      y-h*(v-.07*v*v*Math.abs(u-.5)*2-.17*fray*v**5)-Math.sin(u*pi)*.12,
       z+w*billow*.52+v*.13+offset
     ]
   }

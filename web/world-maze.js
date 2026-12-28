@@ -1,3 +1,5 @@
+import {aftermath} from './world-remains.js'
+import {weatherFloor} from './world-weathering.js'
 import * as T from 'three'
 import {Batch,origin,random,clamp,color,mix,mul,plus} from './world-masonry.js'
 import {paletteMaterials,linearPalette,staticTint} from './world-materials.js'
@@ -52,6 +54,8 @@ export function buildMaze(room,{quality=1}={}){
     if(build===gardens)build({...g,biome:0,rx:room.rx+1,rz:room.rz+1.5,high:false})
     else build(g,paint)
   }
+  const relics=aftermath(g)
+  weatherFloor(g,paint.materials.floor,relics)
   const root=new T.Group()
   root.name='Vesperfall / The Hollow Ways'
   for(const key of keys){

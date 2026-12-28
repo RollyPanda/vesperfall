@@ -5,8 +5,8 @@ export const KINDS = ['hero','guard','hound','archer','maul','seer','duelist','a
 export const ACTIONS = ['idle','light','heavy','charge','guard','parry','dodge','leap','echo','stagger','die','windup','attack','recover','cast','drink','sprint']
 export const PATTERNS = ['slash','rush','arrow','crush','orbs','riposte','nova','rain','fan','summon','spiral','cleave','siphon']
 export const EFFECTS = ['swing','damage','kill','hurt','block','parry','dodge','heal','shatter','wind','strike','shot','burst','echo','endure','break','phase','chain','skill','empty','rebound','evade','spawn','mark']
-export const STATS = ['weapon','hp','damage','armor','haste','crit','critDamage','stamina','regen','speed','stagger','dodge','parry','leap','echo','focus','flask','lifesteal','thorns']
-export const KEY = {light:1,heavy:2,guard:4,dodge:8,leap:16,echo:32,drink:64,sprint:128,skill:256}
+export const STATS = ['weapon','hp','damage','armor','haste','crit','critDamage','stamina','regen','speed','stagger','dodge','parry','leap','echo','focus','flask','lifesteal','thorns','role']
+export const KEY = {light:1,heavy:2,guard:4,dodge:8,leap:16,echo:32,drink:64,sprint:128,skill:256,power:512}
 export const TICK = 1/90
 export class Engine {
   static async load(bytes) {
@@ -27,7 +27,7 @@ export class Engine {
     }
     if(room.remnant){
       const {weapon,moves}=room.remnant
-      this.wasm.revenant(weapon,encodeMoves(moves),moves.length)
+      this.wasm.revenant(weapon,encodeMoves(moves),moves.length,room.remnant.role??0)
     }
     for(const spawn of room.spawns)this.spawn(spawn)
     this.wasm.control(2,room.delay??0.6,0)
@@ -40,7 +40,7 @@ export class Engine {
   spawn({kind,x,z,hp=1,power=1,elite=false}){
     return this.wasm.spawn(KINDS.indexOf(kind),x,z,hp,power,elite?1:0)
   }
-  tick(input){this.wasm.step(input.mx,input.mz,input.dx,input.dz,input.buttons,input.lock||0)}
+  tick(input){this.wasm.step(input.mx,input.mz,input.dx,input.dz,input.buttons,input.camX??input.dx,input.camZ??input.dz)}
   read(){
     const p=this.wasm.snapshot()
     const mem=this.wasm.memory.buffer
@@ -49,7 +49,8 @@ export class Engine {
     d.time=f[1];d.freeze=f[7];d.stamina=f[8];d.focus=f[9];d.flasks=f[10];d.invul=f[11]
     d.leap=f[12];d.skill=f[13];d.roll=f[14];d.counter=f[15];d.charge=f[16];d.streak=f[17]
     d.streakTime=f[18];d.history=f[19];d.guardLock=f[20];d.delay=f[21]
-    let j=22
+    d.power=f[22];d.buff=f[23]
+    let j=24
     function body(o,id){
       o.id=id;o.x=f[j++];o.z=f[j++];o.y=f[j++];o.dx=f[j++];o.dz=f[j++]
       o.hp=f[j++];o.max=f[j++];o.vx=f[j++];o.vz=f[j++];o.hit=f[j++]

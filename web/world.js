@@ -1,3 +1,5 @@
+import {aftermath} from './world-remains.js'
+import {weatherFloor} from './world-weathering.js'
 import * as THREE from 'three'
 import {Batch,origin,random,clamp,mul,plus} from './world-masonry.js'
 import {paletteMaterials,linearPalette,staticTint} from './world-materials.js'
@@ -44,7 +46,7 @@ export function buildWorld(room={},opts={}){
   const gates=room.gates??[-5,5].map(x=>({x,z:-rz}))
   const p=linearPalette(biome), high=opts.quality!==0
   const paint=paletteMaterials(p,biome,high)
-  const g={rx,rz,pillars,seed,boss,home,gates,biome,p,high,lamps:sconceSites({rx,rz})}
+  const g={rx,rz,pillars,seed,boss,home,gates,biome,p,high,interior:!!room.interior,lamps:sconceSites({rx,rz})}
   const tint=stoneTint(g)
   const shade={floor:tint,stone:tint,horizon:staticTint}
   const keys=[...Object.keys(paint.materials),'seal','sealGlow']
@@ -60,6 +62,8 @@ export function buildWorld(room={},opts={}){
     g.rng=random((seed|0)^Math.imul(0x4B984AC5,i+1))
     generate(g,paint)
   }
+  const relics=aftermath(g)
+  weatherFloor(g,paint.materials.floor,relics)
   const root=new THREE.Group()
   root.name='Vesperfall / precinct '+biome
   const meshes={}

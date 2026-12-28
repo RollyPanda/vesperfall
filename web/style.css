@@ -1,5 +1,7 @@
 @import "./hud.css";
 @import "./arsenal.css";
+@import "./sets.css";
+@import "./orders.css";
 @font-face{font-family:Cinzel;font-weight:700;src:url(../art/Cinzel700.ttf)}
 @font-face{font-family:'DM Sans';font-weight:400;src:url(../art/DM400.ttf)}
 @font-face{font-family:'DM Sans';font-weight:600;src:url(../art/DM600.ttf)}
@@ -54,7 +56,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.7em;padding:.18em .38em;m
 #scenery{overflow:hidden;pointer-events:none;background:#081522 url(../art/cover.webp) 58% center/cover no-repeat}
 #scenery:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(1,7,13,.41),rgba(3,11,19,.19) 34%,transparent 65%),linear-gradient(0deg,rgba(0,5,12,.65),transparent 18%),radial-gradient(ellipse at 35% 57%,transparent 39%,#03081144 100%)}
 body.in-game #scenery{display:none}
-body[data-page=play] #world{cursor:crosshair}
+body[data-page=play] #world{cursor:none}
 #ui{display:flex;align-items:center;justify-content:center;padding:2.6vh 3vw;isolation:isolate}
 #ui:empty{pointer-events:none}
 #toasts{position:fixed;pointer-events:none;inset:auto auto 3.9vh 50%;transform:translateX(-50%);width:max-content;max-width:84vw;display:grid;gap:.4rem;justify-items:center;z-index:9}
@@ -232,3 +234,4 @@ body[data-page=loading] #ui{background:#050d17eb}
 .memory-line .glyph{color:#f2b5ff}.memory-line b{color:#f4e6f8;font-size:.81rem}
 .memory-line span{color:#d798e6;position:absolute;top:.25rem;left:.46rem;font-size:.69rem}
 @media(max-height:570px){.welcome:has(.challenge) .sigil{width:49px}.welcome:has(.challenge) .menu-entry{min-height:27px;padding:.27em}}
+.route small.curse{color:#ffab82;margin-top:.54rem;font-weight:700}

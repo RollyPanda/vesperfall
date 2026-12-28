@@ -3,22 +3,22 @@ import {clamp, lerp, random, mul, color, mix, plus} from './world-masonry.js'
 
 // Authored palette in display color. Convert exactly once for vertex arithmetic.
 const palettes = [
-  // Vesper cloister
-  {fog:'#43578c',key:'#ffe0ba',hemi:'#c2d8ff',ground:'#604d79',rim:'#75c6ff',magic:'#5af7e5',fire:'#ff842d',
-   stone:'#575d7a',dark:'#24283d',roof:'#111a30',trim:'#9392a0',brass:'#d5a262',soil:'#333a56',
-   cloth:'#961b33',leaf:'#a81538',bud:'#ff653d',bark:'#36203a',grass:'#aa8158',haze:'#607dd2',abyss:'#152242'},
-  // Verdigris water garden
-  {fog:'#346f76',key:'#fff1af',hemi:'#b2f1ec',ground:'#566774',rim:'#86ecd9',magic:'#7dffcf',fire:'#ffbd4c',
-   stone:'#416163',dark:'#21383f',roof:'#153334',trim:'#a8baa0',brass:'#d6b66d',soil:'#284647',
-   cloth:'#095e5e',leaf:'#328e5b',bud:'#b6e15d',bark:'#23433b',grass:'#6eac53',haze:'#64c3b8',abyss:'#142d39'},
-  // Obsidian forge
-  {fog:'#7c3d4d',key:'#ffa96f',hemi:'#c6b7f4',ground:'#ab4d52',rim:'#ff754d',magic:'#ffcc64',fire:'#ff5920',
-   stone:'#4e4053',dark:'#241f30',roof:'#241c29',trim:'#95767b',brass:'#c27e47',soil:'#353144',
-   cloth:'#70182c',leaf:'#be2525',bud:'#ff7022',bark:'#362031',grass:'#a34632',haze:'#b95859',abyss:'#411b36'},
-  // Astral sanctuary
-  {fog:'#5f4f94',key:'#c3e9ff',hemi:'#b8b6ff',ground:'#68547d',rim:'#f39aef',magic:'#66ecff',fire:'#f8a2ed',
-   stone:'#645d8d',dark:'#292343',roof:'#373954',trim:'#bdc5d1',brass:'#efd6a4',soil:'#463f69',
-   cloth:'#482b73',leaf:'#916bd6',bud:'#ff92c2',bark:'#433068',grass:'#9484d4',haze:'#9687e6',abyss:'#2f2151'}
+  // Vesper cloister. Cold slate and oxblood standards.
+  {fog:'#37455f',key:'#ffdfbc',hemi:'#b2c6df',ground:'#4c4050',rim:'#8dceff',magic:'#62ecdf',fire:'#ff7725',
+   stone:'#4c5160',dark:'#222533',roof:'#101521',trim:'#85848c',brass:'#c09359',soil:'#32343d',
+   cloth:'#741021',leaf:'#771626',bud:'#ed5730',bark:'#2d1d25',grass:'#8f6d47',haze:'#52698a',abyss:'#111a27'},
+  // Verdigris water garden. Dim green water and old bronze.
+  {fog:'#28595c',key:'#ffe3ac',hemi:'#accfca',ground:'#414f50',rim:'#94f9dc',magic:'#7dffcf',fire:'#ff9c3b',
+   stone:'#425754',dark:'#1d2d30',roof:'#132829',trim:'#899b89',brass:'#b89b63',soil:'#273c3d',
+   cloth:'#103e3b',leaf:'#26684b',bud:'#9ebe6a',bark:'#24322e',grass:'#547047',haze:'#4ba19b',abyss:'#0f2026'},
+  // Obsidian forge. Coals beneath a layer of cool grey ash.
+  {fog:'#64343b',key:'#ffb084',hemi:'#bdb8cf',ground:'#8a3d36',rim:'#ff7047',magic:'#ffc967',fire:'#ff5119',
+   stone:'#493e42',dark:'#221e24',roof:'#201920',trim:'#8a706d',brass:'#b86a3e',soil:'#302c32',
+   cloth:'#5b101b',leaf:'#a2261f',bud:'#ff6921',bark:'#2c1925',grass:'#943a26',haze:'#a54e42',abyss:'#300e19'},
+  // Astral sanctuary. Ink, amethyst and aged silver.
+  {fog:'#493b62',key:'#d2e8ff',hemi:'#b5b5dc',ground:'#4b3b57',rim:'#f0a9f0',magic:'#75ecff',fire:'#f292c3',
+   stone:'#535169',dark:'#272237',roof:'#27273b',trim:'#a5a7b1',brass:'#c8b390',soil:'#393850',
+   cloth:'#472555',leaf:'#694583',bud:'#df6a9f',bark:'#392439',grass:'#837195',haze:'#7362a6',abyss:'#1d172d'}
 ]
 export const worldPalette = b => palettes[b] || palettes[0]
 export function linearPalette(b){
@@ -53,7 +53,7 @@ function minerals(){
     const vein=clamp(1-Math.abs(value+.1)*42)*clamp(.15+d*5)
     const stain=clamp(.25+value*.6)
     const pit=clamp(-d*8-.8)
-    const shade=.86+.18*d+.094*value+.05*salt+.19*vein-.29*pit
+    const shade=.83+.25*d+.13*value+.07*salt+.22*vein-.35*pit
     rock[j]=clamp(shade-.04*stain)*255
     rock[j+1]=clamp(shade)*255
     rock[j+2]=clamp(shade+.04*stain)*255
@@ -141,9 +141,20 @@ function brocade(){
       }
     }
     for(let j=0,i=0;j<height;j++)for(let k=0;k<width;k++,i+=4){
+      // Charred hem, torn stitching and two diagonal sword cuts. Keep the
+      // losses in the same UVs as the embroidery during wind animation.
+      const u=k/width,v=j/height
+      const fringe=.93+.043*Math.sin(k*.22)+.028*Math.sin(k*.83)+.01*Math.cos(k*1.97)
+      const tear=(x,y,m,w)=>Math.abs(v-y-m*(u-x))+Math.abs(u-x)*w
+      const edge=Math.min(fringe-v,
+        .84*Math.abs(u-.21)+.013*Math.sin(k*.53)+.80-v,
+        tear(.847,.622,-.33,.066)-.016,
+        tear(.085,.467,.183,.071)-.012,
+        .83*Math.abs(u-.752)+.006*Math.cos(k*.713)+.79-v)
       const grain=1-.085*((j^k)&1)-.06*Math.sin(k*.53+j*.056)
-      pixels[i+2]=255*clamp(grain)
-      pixels[i+3]=255
+      const heat=.28+.72*clamp(edge*56)
+      pixels[i+2]=255*clamp(grain*heat)
+      pixels[i+3]=edge>.001*Math.sin(k*13+j*8.21)?255:0
     }
   }
   fabricPixels=pixels
@@ -165,7 +176,7 @@ export function paletteMaterials(p,biome,high){
     const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:floor?.64:.93,metalness:floor?.18:.04})
     if(high){
       material.normalMap=relief
-      const amt=floor?.42:.73
+      const amt=floor?.54:.85
       material.normalScale.set(amt,amt)
     }
     material.onBeforeCompile=program=>{
@@ -187,7 +198,7 @@ export function paletteMaterials(p,biome,high){
         vec2 rip = texture2D(map,vMapUv.yx * 1.4 + worldTime * vec2(.04,.018)).aa;
         rip.y = texture2D(map,vMapUv * .92 + worldTime * vec2(-.045,.016)).a;
         normal=normalize(normal+(viewMatrix*vec4(rip.x-.5,0.,rip.y-.5,0.)).xyz*.09*(1.-Rock.a));
-        diffuseColor.rgb += vec3(.015,.052,.04) * pow(clamp(1.-abs(rip.x-rip.y)*3.,0.,1.),4.);`
+        diffuseColor.rgb += vec3(.008,.033,.027) * pow(clamp(1.-abs(rip.x-rip.y)*3.,0.,1.),4.);`
       )
       program.fragmentShader=program.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -197,7 +208,7 @@ export function paletteMaterials(p,biome,high){
         vec3 glow=mix(lowSky,highSky,clamp(reflected.y+.2,0.,1.));
         glow*=smoothstep(-.04,.36,reflected.y-.07*sin(12.*reflected.x));
         float skyLobe=pow(max(dot(normalize(vec3(.3,.48,-1.)),reflected),0.),35.);
-        outgoingLight+=(glow*(edge*.33+.04)+highSky*skyLobe*.23)*
+        outgoingLight+=(glow*(edge*.29+.03)+highSky*skyLobe*.172)*
           pow(1.-Rock.a*.8,2.)*${wet?'1.28':'0.54'};
         #include <opaque_fragment>`
       )
@@ -283,9 +294,9 @@ export function paletteMaterials(p,biome,high){
     program.uniforms.stitch={value:new THREE.Color(...p.brass)}
     program.uniforms.enamel={value:new THREE.Color(...p.magic)}
     program.fragmentShader='uniform vec3 stitch; uniform vec3 enamel;\n'+program.fragmentShader
-      .replace('#include <map_fragment>', 'vec4 cloth=texture2D(map,vMapUv);')
+      .replace('#include <map_fragment>', 'vec4 cloth=texture2D(map,vMapUv);if(cloth.a<.53)discard;')
       .replace('#include <color_fragment>',`#include <color_fragment>
-      float fold=.88+.17*sin(vMapUv.x*11. + vMapUv.y*3.);
+      float fold=.72+.18*sin(vMapUv.x*11. + vMapUv.y*3.);
       diffuseColor.rgb=mix(diffuseColor.rgb,stitch*fold,cloth.r);
       diffuseColor.rgb=mix(diffuseColor.rgb,enamel,cloth.g)*cloth.b;`)
   }

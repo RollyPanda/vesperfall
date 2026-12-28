@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 impl Sim {
     /// Distance to the first solid along a unit ray, with the requested
     /// clearance. Sweep the entire path, even if the landing point is clear.
-    fn art_reach(&self, start: V, dir: V, range: f32, radius: f32) -> f32 {
+    pub(super) fn art_reach(&self, start: V, dir: V, range: f32, radius: f32) -> f32 {
         let mut reach = range;
         for (x, d, bound) in [
             (start.x, dir.x, self.bounds.x),
@@ -19,10 +19,9 @@ impl Sim {
         // A knight resting against a wall must still be able to move away.
         // Leave a tiny tolerance for single-precision contact positions.
         let pad = (radius - 0.001).max(0.);
-        for w in &self.maze.walls {
-            if let Some(t) = w.cast(start, start + dir * reach, pad) {
-                reach *= t;
-            }
+        if !self.maze.walls.is_empty() {
+            let end = self.maze.landing(start, start + dir * reach, radius);
+            reach = (end - start).len();
         }
         for o in &self.objects {
             let delta = o.p - start;
@@ -69,6 +68,7 @@ impl Sim {
         // Center the sweep on the traversed segment. A clipped step cannot
         // extend the slash through cover. Keep a close cut when cornered.
         h.p = (start + end) * 0.5;
+        h.payload = Payload::Crossing;
         h.range = (reach * 0.5 + 1.1).max(2.);
         h.arc = PI;
         h.damage = self.stats[DAMAGE] * 2.08;

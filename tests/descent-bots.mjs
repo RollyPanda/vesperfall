@@ -6,6 +6,7 @@ import {registerHooks} from 'node:module'
 import {parseArgs} from 'node:util'
 import * as D from '../web/descent.js'
 import * as A from '../web/armory.js'
+import * as C from '../web/classes.js'
 import {styles,decide} from './battle-policy.mjs'
 import {Engine, TICK} from '../web/engine.js'
 import {validSave} from '../web/save.js'
@@ -119,6 +120,11 @@ async function run(seed,mode,style,oaths=[],weapon=0,save=D.newSave(seed)) {
     }
     b.flasksAfterClear=r.flasks
     collect(g,style,weapon)
+    if(style!=='light'){
+      for(const [tier,level] of C.TIERS.entries()){
+        if(save.armory.level>=level&&!save.armory.path?.[tier])assert.ok(g.setPath(tier,1))
+      }
+    }
     if(values.master&&D.skilled(save,weapon)&&!D.artChoice(save,weapon))assert.ok(g.setArt(weapon,1))
     b.relics=[...r.relics]
     if(r.depth===12){
@@ -133,23 +139,26 @@ async function run(seed,mode,style,oaths=[],weapon=0,save=D.newSave(seed)) {
   assert.equal(last.rooms,last.result==='victory'?12:last.depth-1)
   assert.equal(last.parries,battles.reduce((n,b)=>n+b.parry,0))
   assert.ok(Math.abs(last.time-battles.reduce((n,b)=>n+b.time,0))<1e-6)
-  return {...last,mode,style,weapon:A.WEAPONS[weapon],level:save.armory.level,battles}
+  return {...last,mode,style,role:C.current(save).name,weapon:C.current(save).weapons[weapon],level:save.armory.level,battles}
 }
 
 // Default is a small comparative suite. Supply filters to drill into one
 // case or --json to inspect individual encounters. Repeats retain the armory.
 const {values,positionals}=parseArgs({allowPositionals:true,options:{
   seed:{type:'string',default:'1'},mode:{type:'string'},style:{type:'string'},
-  master:{type:'boolean'},weapon:{type:'string'},oaths:{type:'string'},runs:{type:'string',default:'1'},json:{type:'boolean'}
+  master:{type:'boolean'},role:{type:'string'},weapon:{type:'string'},oaths:{type:'string'},runs:{type:'string',default:'1'},json:{type:'boolean'}
 }})
 const n=Number(positionals[0]??8),start=Number(values.seed),repeat=Number(values.runs)
 for(const x of [n,start,repeat])assert.ok(Number.isSafeInteger(x)&&x>0,'Expected a positive integer')
 assert.ok(positionals.length<=1&&start+n*repeat-1<=0xffffffff)
-const weapon=A.WEAPONS.findIndex(name=>name.toLowerCase()===(values.weapon??'sword').toLowerCase())
-assert.ok(weapon>=0,'Choose sword, glaive or greatblade')
+const role=C.ROLES.findIndex(c=>c.name.toLowerCase()===(values.role??'warrior').toLowerCase())
+assert.ok(role>=0,'Choose Warrior, Paladin, Archer, Assassin or Lancer')
+const meta=C.ROLES[role]
+const weapon=values.weapon?meta.weapons.findIndex(name=>name.toLowerCase()===values.weapon.toLowerCase()):0
+assert.ok(weapon>=0,'Choose '+meta.weapons.join(', '))
 const oaths=values.oaths?values.oaths.split(','):[]
 assert.ok(oaths.every(id=>D.OATHS.some(o=>o.id===id))&&oaths.length===new Set(oaths).size,'Invalid oaths')
-const modes=['story','normal','nightmare']
+const modes=['story','normal','nightmare','abyss']
 const cases=[]
 for(const mode of modes){
   for(const style of Object.keys(styles)){
@@ -165,7 +174,11 @@ function mean(arr,k) {
 }
 const results=[],rows=[]
 for(const {mode,style,oaths} of cases) {
-  const profiles=Array.from({length:n},(_,j)=>D.newSave(start+j))
+  const profiles=Array.from({length:n},(_,j)=>{
+    const save=D.newSave(start+j)
+    if(role)assert.ok(C.switchRole(save,role))
+    return save
+  })
   for(let attempt=1;attempt<=repeat;attempt++){
     const runs=[]
     for(const [j,save] of profiles.entries()){
@@ -186,6 +199,6 @@ for(const {mode,style,oaths} of cases) {
 }
 if(values.json)console.log(JSON.stringify(results,null,2))
 else {
-  console.log(A.WEAPONS[weapon], '·', n, 'profiles starting at seed',start,'·',results.length,'runs')
+  console.log(meta.name, meta.weapons[weapon], '·', n, 'profiles starting at seed',start,'·',results.length,'runs')
   console.table(rows)
 }

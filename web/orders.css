@@ -1,0 +1,113 @@
+/* Roster, equipment and class disciplines */
+#scenery{filter:brightness(.87) contrast(1.07) saturate(.87)}
+body.motion #motes i{background:#ffc481;box-shadow:0 0 8px #ff723c}
+.welcome>.start-list{margin-top:clamp(15px,3.4vh,54px)}
+.current-role{border:1px solid #caac776b;color:var(--accent);display:flex;align-items:center;justify-content:space-between;gap:.72em;margin:0 4% .76vh;font-size:clamp(13px,1.02vw,17px);padding:.67em 1.04em;background:linear-gradient(110deg,#160f12d1,#2c2324a1);border-radius:3px}
+.current-role b{margin-right:auto;font:700 1.08em var(--title);color:var(--bright)}
+.current-role span{color:#ddd3c1;font-size:.92em}
+.current-role:hover{border-color:var(--gold);background-color:#703f28}
+.art.class-art{background-image:url(../art/orders.webp);background-size:400% 600%}
+#ui .orders-panel{width:min(95vw,1370px);background:radial-gradient(ellipse at 43% -10%,#303640c9,transparent 71%),linear-gradient(125deg,#19181cfa,#0b1019fa 54%,#11121afa)}
+.orders-panel header{padding-block:1.3rem;border-bottom:1px solid var(--line)}
+.orders-panel .gallery{padding:clamp(15px,2.3vw,34px);display:grid;grid-template-columns:1fr minmax(24%,1.57fr) 1.63fr;gap:1.26rem}
+.gallery>*{min-width:0}
+.roster{align-self:center;display:flex;flex-direction:column;gap:.64rem}
+.roster button{justify-content:flex-start;padding:.92rem;gap:1.15rem;background:linear-gradient(110deg,#0708127a,#14182177);border:1px solid #9a938636;color:var(--c);border-radius:3px;min-height:clamp(65px,9.1vh,101px)}
+.roster button[aria-pressed=true],.roster button:hover{background:linear-gradient(112deg,color-mix(in srgb,var(--c) 14%,#101218),transparent);border-color:var(--c);box-shadow:inset 3px 0 var(--c)}
+.roster i{display:grid;place-items:center;width:2.4em;height:2.4em;transform:rotate(45deg);border:1px solid currentColor;margin-inline:.3em;flex-shrink:0}
+.roster i svg{transform:rotate(-45deg);width:1.65em;height:1.65em}
+.roster button span{flex:1;text-align:left}
+.roster button b{display:block;color:var(--bright);font:700 clamp(16px,1.48vw,24px)/1.4 var(--title)}
+.roster button small{display:block;font-size:.88rem}
+.roster-keys{text-align:center;margin-top:.48rem}
+.roster-keys kbd{font-size:1rem}
+.display,.class-emblem{display:flex;flex-direction:column;justify-content:center;position:relative}
+.effigy{position:relative;isolation:isolate;overflow:hidden;flex:1;min-height:280px;display:grid;place-items:center;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.effigy:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 52%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 70%)}
+.halo{width:78%;border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);aspect-ratio:1;position:relative;margin-bottom:12%;opacity:.66;box-shadow:0 0 0 4px #03050b73,0 0 0 5px #ddd3b623}
+.halo:before,.halo:after{content:'';display:block;border:1px solid var(--accent);inset:14.5%;opacity:.46;transform:rotate(45deg);position:absolute}
+.halo:after{transform:none;border-radius:50%;opacity:.26;inset:6%;border:2px dashed var(--accent)}
+.pedestal{position:absolute;width:83%;height:9%;bottom:4%;background:radial-gradient(ellipse at center,#000c 5%,#03070d99 45%,transparent 72%)}
+.silhouette{position:absolute;inset:0 0 1%;background-size:contain;background-position:center;background-repeat:no-repeat;filter:drop-shadow(4px 12px 11px #0009)}
+.motion .silhouette{animation:awaken .38s ease-out both}
+@keyframes awaken{from{opacity:0;transform:translateY(.8rem)}to{opacity:1;transform:none}}
+.pedestal-label{text-align:center;padding:.8em .15em 1em}
+.pedestal-label .label,.class-emblem .label,.role-info>.label{color:var(--accent)}
+.pedestal-label p{font-size:.87em;margin:.45em 0 0}
+.role-info{padding:1rem .25rem 1rem 0;display:flex;flex-direction:column;align-self:center}
+.role-info h2{font-size:clamp(32px,3.4vw,49px);color:#ffedca;line-height:1.16;margin:.15em 0}
+.role-info .lore{font-size:.94rem;line-height:1.54;margin:.16em 0 .86em;color:#cabfae}
+.attributes{display:flex;align-items:center;gap:1.4rem;padding-bottom:1rem;border-bottom:1px solid var(--line);margin-bottom:1rem}
+.attributes span{display:flex;align-items:center;gap:.35em;font-size:.88em;color:var(--accent)}
+.role-trait{display:flex;gap:1em;margin-bottom:1.05em;align-items:flex-start}
+.role-trait .glyph{color:var(--accent);margin-top:.27em;flex-shrink:0}
+.role-trait h4{display:flex;align-items:center;gap:.55em;font-size:1.03rem;margin-bottom:.1em}
+.role-trait small,.order-notes p{font-size:.92rem;line-height:1.45;color:#ccd2d8;display:block}
+.role-trait kbd{font-size:.73em}
+.role-choices{display:flex;gap:.7rem;margin-top:.62rem}
+.role-choices .btn.primary{flex:1}
+.training-select{display:grid;grid-template-columns:repeat(5,1fr);gap:.35rem}
+.training-select .btn{padding-inline:.18rem;font-size:.86rem;gap:.26em}
+.training-select .selected{border-color:var(--gold);background:#3d2b1d}
+.disciplines{display:grid;grid-template-columns:1fr 2.55fr;gap:1.85rem}
+.class-emblem{text-align:center;padding-bottom:1em;background:linear-gradient(#08101d1c,#14161f8c)}
+.class-emblem .effigy{min-height:255px}
+.class-emblem h3{margin:.12em 0 0;font-size:2.16rem}
+.class-options>p{margin:.5rem 0 1.2rem}
+.class-tier{display:grid;grid-template-columns:minmax(54px,.23fr) 1fr 1fr;gap:.8rem;margin-bottom:.88rem}
+.class-tier>div{display:grid;place-items:center;align-content:center;color:var(--accent);gap:.36rem;border-right:1px solid var(--line)}
+.class-tier.future>div{color:var(--muted)}
+.path-choice{text-align:left;border:1px solid var(--line);padding:1.15rem;background:#0b101db0;justify-content:space-between;border-radius:3px}
+.path-choice h4{margin-bottom:.15em;line-height:1.27}
+.path-choice .glyph{color:var(--accent);flex-shrink:0}
+.path-choice[aria-pressed=true],.path-choice:enabled:hover{border-color:var(--accent);background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 13%,#10121d),#0a121a)}
+.order-notes{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin:1.45rem 0 .5rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+.order-notes p{margin:.31em 0}
+.order-notes kbd{font-size:.71em}
+@media (max-width:1240px){
+ .equip-header .tabs .btn{padding-inline:.55rem;gap:.4em}
+ .roster button{gap:.8em}.roster button>svg{display:none}
+ .gallery .role-info{padding:0}.role-choices .btn{padding-inline:.55em}
+ .orders-panel .gallery{grid-template-columns:1fr 1.33fr 1.65fr}
+}
+@media (max-height:760px){
+ .orders-panel header{padding-block:.6rem}.orders-panel .gallery{padding:1.1rem}
+ .role-info .lore{font-size:.87rem}.role-info h2{font-size:2.15rem}
+ .attributes{padding-bottom:.58rem;margin-bottom:.66rem}.role-trait{margin-bottom:.72em}
+ .role-trait small{font-size:.86rem}.roster button{min-height:56px;padding:.65rem}
+ .role-choices{margin-top:.45rem}.welcome:has(.challenge) .sigil{width:64px}
+}
+@media (max-width:970px){
+ .orders-panel .gallery{grid-template-columns:.88fr 1.3fr;gap:.62rem 1.2rem}
+ .roster{grid-column:1/-1;flex-direction:row}.roster button{flex:1;justify-content:center;min-height:41px;gap:.3rem}
+ .roster button span{text-align:center}.roster button i,.roster-keys,.roster button small{display:none}
+ .equip-header .tabs .btn{padding-inline:.54rem;font-size:.8rem}
+ .equip-header .tabs .glyph{display:none}
+ .orders-panel header .row>small{display:none}
+ .path-choice{padding:.72rem}.path-choice .glyph{display:none}
+}
+@media (max-width:680px){
+ .roster{flex-wrap:wrap}.training-select{grid-template-columns:repeat(3,1fr)}
+ .orders-panel .gallery,.disciplines,.order-notes{grid-template-columns:1fr}
+ .display .effigy{min-height:200px}.class-emblem{display:none}
+ .roster button b{font-size:13px}.roster button{padding:.5rem}
+ .class-tier{grid-template-columns:42px 1fr 1fr;gap:.42rem}
+}
+@media (max-height:570px){
+ .welcome>.start-list{margin-top:8px}.current-role{padding:.43em 1em;font-size:12px}
+ .welcome:has(.challenge) .sigil{width:44px}.role-trait{margin-bottom:.57rem}
+}
+.portrait-0{background-image:url(../art/class-0.webp)}
+.portrait-1{background-image:url(../art/class-1.webp)}
+.portrait-2{background-image:url(../art/class-2.webp)}
+.portrait-3{background-image:url(../art/class-3.webp)}
+.portrait-4{background-image:url(../art/class-4.webp)}
+
+/* The landing circle stays fixed in the world even when the camera is
+   squeezed against stone. A chevron marks a landing beyond the frame. */
+#hud .reticle.beyond svg{visibility:hidden}
+#hud .reticle.beyond:before,#hud .reticle.beyond:after{
+  content:"";position:absolute;left:28%;top:21%;width:44%;height:44%;box-sizing:border-box;
+  border-top:2px solid #8ffffa;border-left:2px solid #8ffffa;transform:rotate(45deg)
+}
+#hud .reticle.beyond:after{top:49%;opacity:.68}

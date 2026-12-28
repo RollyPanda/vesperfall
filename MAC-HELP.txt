@@ -1,49 +1,77 @@
-Vesperfall on Mac
+VESPERFALL   /   ECHOES OF THE CROWN                          1.1
 
-Double-click the ZIP in Finder to unpack it. In the extracted folder,
-double-click Vesperfall.html to play offline. To use Google Chrome, press
-Command+O in Chrome and choose Vesperfall.html. Finder Quick Look only
-previews the file. Use a regular browser window so your progress can persist.
+Play on Mac
+
+1. Double-click Vesperfall-Mac.zip in Finder and open the extracted folder.
+2. Double-click Start.command. Chrome should open at http://127.0.0.1:8137/
+   once Terminal says the game is running. If needed, paste that address
+   into Chrome. This server only shares the game page on this Mac.
+3. Leave Terminal open during play. When you finish, close the game tab and
+   press Control+C in Terminal. Reopen Start.command next time.
+
+If macOS blocks the launcher or you prefer a single file, open Chrome,
+press Command+O and choose Vesperfall.html. Keep the file in one location.
+A Finder preview or chat preview cannot run the game.
+
+Use one launch method consistently. The browser preview, localhost and a
+downloaded file have separate saves. If upgrading, export the old profile
+first. Importing a save replaces all five characters on the destination.
+
+Choose your graphics
+
+The detailed 3D renderer starts on Balanced. For the full effects, choose
+Options > Graphics > Detail > High with Compatibility graphics off. Some
+scenery changes apply in the next chamber. Performance keeps the detailed
+renderer with lighter effects.
+
+Compatibility graphics uses simpler low-poly models. This mode can also
+start automatically if WebGL fails. If you see a WebGL warning in Options,
+enable graphics acceleration in Chrome, relaunch and check again.
 
 First descent
 
-Open Armory to pick a weapon and spend your first talent point. The Training
-hall is safe for practicing. If you use a trackpad, you can play entirely by
-keyboard during combat. Press H in the game for a full controls reference.
+Click Choose class or press B at the title. Each of the five classes has
+its own equipment, level, silver, talents and mastery. You can try any
+class in the Training hall without committing to a run. Start with the
+Warrior or take the Archer for a ranged build. Begin descent starts a run.
+The chamber waits until you move or act. H opens the field manual.
 
-WASD moves, X sprints, the arrows turn and Tab locks on. Hold J for a combo.
-Charge K for a heavy attack, tap Shift before impact to parry, or roll through
-violet attacks with Space. E leaps, R performs your weapon art, and Q summons
-a double at full focus. Press C to drink a flask.
+WASD          Move relative to the camera. Hold X to sprint.
+Mouse         Aim at chest height. Lead moving targets with arrows.
+Left / right  Attack or hold and release a charged heavy attack.
+Control-click Heavy attack on a Mac trackpad. K also works.
+J / K         Same attacks from the keyboard. Hold J for a combo.
+Arrow keys    Left and right turn the camera and aim. Up and down move.
+V / Z         Toggle mouse look or face the hero's current direction.
+Shift or L    Guard. Time it just before impact for a parry.
+Space         Roll through danger. Violet attacks pierce your guard.
+Tab / E       Hold Tab to preview. E leaps along the camera heading.
+G / R / Q     Class power, weapon art, summon Echo at full focus.
+C / F         Drink a flask or interact with loot, shrines and gates.
+I / T / M     Armory, talents, map. Try the side path after chamber 2.
+Esc or P      Pause. You can change classes between descents.
 
-After 12 kills with a weapon, press I and open Arts to switch to its new
-technique. For a preview, choose a sparring partner in the Training hall
-and try all six arts. Practice art selections reset when you leave the hall.
+Spend the first talent point in the Armory. Class talents open at levels
+2, 4 and 6. Two or three matching armor pieces grant bonuses. Check Arts
+at 12 kills. Warriors unlock an alternate technique per weapon. Other
+classes share the unlock across their three weapon forms.
 
-Press F to collect loot, I for gear and T for talents. M opens the map. Check
-it after the second chamber for an optional expedition. Esc pauses the game.
+Keep your progress
 
-Keeping your progress
+Vesperfall saves room entrances and cleared chambers. A reload during a
+fight restarts that encounter. The Hollow Ways also has safe checkpoints.
+Two alternating copies protect the last complete save. Keep one game tab
+open and use a regular Chrome profile. Closing an Incognito window or
+clearing site data can erase progress.
 
-Vesperfall saves a checkpoint in every room and keeps progress between
-clears. A reload during a fight restarts the current encounter. A victory in
-the Hollow Ways creates a checkpoint inside the maze. The game alternates
-between two copies in your browser so the previous checkpoint survives a
-failed save. Clearing browser data or closing a private window can erase
-both copies.
+Before moving the file, updating, changing browser or switching launch
+method, open Options > Saves > Export save. Import that JSON file from the
+same menu at the new location. It contains all five characters.
 
-Use the same browser profile, file location and launch method each time.
-Browser security keeps the file and the local server in separate storage.
-Before moving the file, switching methods or clearing browser data, choose
-Options > Saves > Export save. Keep the downloaded JSON file and load it with
-Options > Saves > Import save in the new game.
+Troubleshooting
 
-Optional local server
-
-If your browser limits storage for local files, double-click Start.command.
-It opens Chrome or your default browser. Leave Terminal open while playing.
-If no tab opens, visit http://127.0.0.1:8137/ once Terminal says the game
-is running. Press Control+C in Terminal to stop it before starting again.
-
-The server shares only the game page on this Mac. If macOS blocks the
-launcher, open Vesperfall.html in Chrome and leave security settings intact.
+If Terminal says the address is in use, check for an existing Vesperfall
+server and close it with Control+C before reopening the launcher. If the
+game runs slowly, choose Options > Graphics > Performance. Use current
+Chrome with graphics acceleration enabled. If you see a save warning,
+export the profile before closing the tab.

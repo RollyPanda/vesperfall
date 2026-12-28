@@ -1,54 +1,64 @@
 # Vesperfall · Echoes of the Crown
 
-A single-player 3D dungeon crawler for a current desktop browser. Cross twelve chambers, fight the three sovereigns, then carry your build into Endless or retire with your crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
+**1.1.0 playtest** · A third-person action roguelite for desktop Chrome. Cross twelve chambers, challenge the three sovereigns and take your build into Endless or retire with the crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
 
 ## Play on Mac
 
-Open **dist/Vesperfall.html** in Chrome using **⌘O**. The packaged Mac edition puts the same file at the top level. All art, music, fonts, JavaScript and WebAssembly ship inside the page. No account, runtime installation or network connection is required to play.
+1. Extract **Vesperfall-Mac.zip** in Finder. Double-click **Start.command** inside the folder. Keep its Terminal window open. The game runs on your Mac at **http://127.0.0.1:8137/**. When you finish, press **Control+C** in Terminal.
+2. If macOS blocks the launcher, press **⌘O** in Chrome and choose **Vesperfall.html**. In a source checkout the same page is in **dist/**. The standalone page includes the art, fonts, music, JavaScript and WebAssembly. No installation or network connection is required.
+3. Use one regular Chrome profile and the same launch method each time. The web preview, a downloaded file and localhost have separate saves. Before updating or switching, use **Options → Saves → Export save**. Choose **Import save** on the new copy. Import replaces the entire roster and active descent. Export any destination profile you want to keep first.
 
-For a consistent save location across updates, use **Start.command** in the extracted folder. It serves the game only on this Mac at **http://127.0.0.1:8137/**. Keep the Terminal window open while playing and press **Control+C** when finished. [Mac help](MAC-HELP.txt) includes troubleshooting.
+See [Mac help](MAC-HELP.txt) for launch troubleshooting.
 
-Use a regular window and the same launch method. Browsers store local files and localhost separately. Before moving the file, switching browsers or clearing site data, choose **Options → Saves → Export save**. Import the JSON in the new location.
+### Graphics
 
-## Your first run
+The detailed Three.js renderer is the default. Open **Options → Graphics**, leave **Compatibility graphics** off and set **Detail** to **High** for the full effects. **Balanced** starts with adaptive resolution. **Performance** keeps the same renderer with lighter effects. Scenery detail changes in the next chamber.
 
-1. Visit **Armory** to choose a sword, glaive or greatblade. You start with one talent point. Experiment freely in the **Training hall**.
-2. Select **Begin descent**. Move with WASD, lock on with Tab and hold J for a three-hit chain. Press Shift just before a hit to parry, then attack for a riposte. Roll through violet attacks.
-3. Press F after clearing a chamber. Pick a temporary relic, spend silver at the forge and choose a gate on the map. Bosses guard chambers 4, 8 and 12.
-4. For a detour, open the map after chambers 2, 5, 8 or 11. The Hollow Ways has three seal challenges, patrols and a hidden cache. Circle back through the north arch for an additional reward.
-5. After a defeat, select **Face your Echo**. The foe adapts your last six actions into a two-phase duel. You can retry freely. Defeating it lets you choose one of up to three lost relics to carry into a future non-daily descent.
+Compatibility graphics is a separate low-poly mode. The game can switch to it automatically if WebGL fails. Both modes use the same Rust combat and saves. If you see a WebGL warning, enable graphics acceleration in Chrome, relaunch the browser and check the setting again.
+
+## First descent
+
+- Press **B** at the title to choose a class. Spend your first talent point in the Armory. Try the Training hall to test equipment or an Ascended build without spending your character's resources.
+- Start **Begin descent**. Aim at an enemy’s chest and click to strike. You can strafe away from your target while aiming. Arrows take time to arrive, so lead moving enemies. Hold **Tab** to preview a leap. Turn the camera before pressing **E**.
+- Guard just before impact to parry, then punish the opening. Roll through violet attacks. Watch for off-screen warnings and leave stamina for an escape.
+- Press **F** after clearing a chamber. Bind a temporary relic, spend silver at the forge and choose a gate on the map. Bosses guard rooms 4, 8 and 12. The Hollow Ways opens after rooms 2, 5, 8 and 11. Restore three seals and return through the north arch.
+- After defeat, **Face your Echo** in the Mirror Court. Your fallen character remembers your class and last six actions. Win the duel to recover a relic for a later non-daily descent.
+
+**Options → Play** sets the difficulty for the next descent. Story offers a gentler start. Normal adds flanking and cursed chambers. Nightmare and Abyss increase the pressure and rewards. Read the [first descent guide](docs/first-descent.md) for practice drills.
 
 | Action | Controls |
 | --- | --- |
 | Move, sprint | WASD, hold X |
-| Turn, mouse look, recenter | Left or right arrow, V, Z |
-| Lock on, cycle | Tab, Shift+Tab |
-| Light combo, heavy attack | Left click or J, hold and release right click or K |
-| Guard and parry, roll | Shift or L, Space |
-| Skyfall, weapon art, summon Echo | E, R, Q at full focus |
+| Aim, turn, toggle mouse look, recenter | Pointer, left/right arrows or middle drag, V, Z |
+| Light chain, charged heavy | Hold left click or J, hold and release right click or K. Control-click also triggers a heavy attack. |
+| Guard or parry, roll | Shift or L, Space |
+| Preview Skyfall, leap along camera heading | Hold Tab, E. Walls can shorten the 5.8 m leap. |
+| Class power, weapon art, summon Echo at full focus | G, R, Q |
 | Drink flask, interact | C, F |
-| Map, equipment, talents | M, I, T |
+| Map, armory, talents | M, I, T |
 | Manual, pause | H, Esc or P |
 
-**Options → Play** offers Story, Normal and Nightmare. **Options → Graphics** includes a Performance mode for lower-power machines. A standard gamepad supports combat. Use keyboard or mouse for menus.
+A standard gamepad also supports combat. Use the keyboard or mouse for menus.
 
-## Choose a weapon art
+## Choose your class
 
-Open **Armory → Arts** and select a technique for each weapon. Press **R** in combat. Your second technique unlocks after 12 kills with that weapon. Select a new one before fighting or once the room is clear. Each weapon remembers its own choice.
+Each class has three weapon forms, three armor sets and a dedicated power. Two and three matching armor pieces grant bonuses. Alongside the 18 shared talents, each class chooses between two specializations at levels 2, 4 and 6. You can switch classes between descents.
 
-| Weapon | Starting art | Mastery art |
-| --- | --- | --- |
-| Sword | **Crosswind** cuts twice around you. | **Starstep** cuts through a group and leaves a delayed burst at your starting point. Unlock your target to steer with WASD. |
-| Glaive | **Star Needle** closes distance and marks enemies. | **Prism Fan** marks nearby enemies and sends five piercing waves across the room. Spread the waves across a group. |
-| Greatblade | **Earthsplitter** breaks posture in close combat. | **Faultline** staggers nearby enemies and sends four eruptions down a lane. Line enemies up against an open stretch of floor. |
+| Class | How to fight | Power | Starting art → mastery art |
+| --- | --- | --- | --- |
+| Warrior | Break posture with charged blows. | Warcry | Sword · Crosswind → Starstep, glaive · Star Needle → Prism Fan, greatblade · Earthsplitter → Faultline |
+| Paladin | Time shield parries to recover 4 HP. Place a seal over a foe and stand in it as it bursts. | Iron Vow | Shield Rush → Consecration |
+| Archer | Shoot from beyond 7 m for 30% more damage. Full draws pierce. | Quickdraw | Scattershot → Pinion |
+| Assassin | Dash past a foe and turn back to deal 65% more damage from behind. | Shroud | Night Slip → Venom Fan |
+| Lancer | Keep targets beyond 2.8 m for 40% more thrust damage. | Long Guard | Javelin → Reaping Hook |
 
-Try all six in the **Training hall**. Pick a sparring partner, press **I**, switch to **Arts**, then press **Esc** to return. All practice equipment is temporary. Select **Ascended** for level 18 talents, fully tempered gear and maxed runes. Press **F** to see the damage report or change opponents.
+Choose techniques in **Armory → Arts**. A Warrior unlocks each alternate art at 12 kills with the corresponding weapon. Other classes unlock their alternate art at 12 kills across their three forms. Try the 14 arts in the Training hall. Press **F** there for your damage report.
 
 ## What persists
 
-Gear, silver, forge ranks, runes, weapon arts, mastery, talents, equipment locks, dyes and discoveries survive defeat. Your route, current vitals and bound relics belong to one descent. Reloading during combat returns you to the chamber checkpoint. Beating a patrol or restoring a seal in the Hollow Ways creates a checkpoint there. Opening a chest twice cannot reroll its contents.
+Each class keeps its own level, silver, gear, forge ranks, runes, talents, mastery and equipped dye. Discoveries and unlocked dyes travel with you. Earlier single-character saves load as Warriors. Routes, vitals and bound relics belong to a descent. Reloading during combat restarts the chamber from its checkpoint. Restoring a seal or beating a patrol in the Hollow Ways creates a checkpoint there.
 
-The browser stores two alternating, checksummed snapshots. If one fails validation, the game tries the previous revision. A tab that detects newer progress stops writing and offers recovery instructions. Keep a separate exported save. Clearing local data removes both snapshots.
+The browser stores two alternating, checksummed snapshots. If one fails validation, the game tries the previous revision. A tab that detects newer progress stops writing and offers recovery instructions. Keep a separate export. Clearing site data removes both snapshots.
 
 ## Build from source
 
@@ -61,7 +71,7 @@ npm run build
 npm run play
 ```
 
-The build writes `dist/Vesperfall.html`. Run `python3 tools/package.py` to produce a Mac ZIP and a standalone HTML file one directory above the project. The packager includes licenses and a loopback-only launcher.
+The build writes `dist/Vesperfall.html`. Run `python3 tools/package.py` to produce the Mac ZIP and a standalone HTML file one directory above the project. The package includes licenses and a loopback-only launcher.
 
 ## Verify
 
@@ -71,30 +81,27 @@ cargo clippy --all-targets -- -D warnings
 npm test
 npm run build
 node tools/build.mjs --test
+python3 tools/package.py
 node tests/mac-check.mjs
+QUALITY=2 node tests/offline-open.mjs
 node tests/release.mjs
-node tests/integration.mjs
-node tests/ways.mjs
-node tests/duel.mjs
-node tests/arts.mjs
-node tests/campaign.mjs
-node tests/postfx.mjs
-node tests/menu.mjs
-node tests/audio-browser.mjs
-node tests/descent-bots.mjs 4
+node tests/display.mjs
+for test in classes integration ways duel arts campaign menu audio-browser postfx field-check loadout
+do
+  node "tests/$test.mjs" || exit 1
+done
+NO_GL=1 node tests/release.mjs
+NO_GL=1 node tests/campaign.mjs
 ```
 
-Browser tests use Playwright Core with an installed Chromium. Set `CHROME` to the executable path if it differs from `/usr/bin/chromium`. The two local server checks use port 8137 sequentially. The release smoke test operates the actual production build. Other browser scenarios use a separate `dist/Test.html` with a controllable clock. The test build is excluded from the Mac ZIP.
-
-The campaign test uses a fixed clock and a simulated player to win the 12 chambers through normal combat and menu choices. For a render-only preview, run `node tools/footage.mjs` and then `node tools/preview.mjs`. The second command uses FFmpeg, ffprobe and the game's Web Audio instruments to generate `../Vesperfall-Gameplay.mp4`. Rendering may be slow on software graphics.
+Browser tests use Playwright Core with an installed Chromium. Set `CHROME` to its executable path if it differs from `/usr/bin/chromium`. Stop the game server before testing. Run the launcher and release tests sequentially because they use port 8137. The release tests open the production file. Other scenarios use a separate `dist/Test.html` with a controllable clock. The Mac ZIP excludes that test page. See [combat playtests](docs/playtest.md) for reproducible balance checks.
 
 ## Code map
 
-- `src/` contains the 90 Hz Rust simulation, hit detection, enemy patterns, spatial queries and WebAssembly exports. There are no Rust crate dependencies.
-- `web/game.js` coordinates chamber entry, combat, inventory and saves. `web/engine.js` decodes the WebAssembly snapshot. `web/descent.js` owns routes and rewards.
-- `web/armory.js` owns equipment and skills. `web/maze.js` and `web/expedition.js` run the Hollow Ways. `web/echo.js` captures and resolves lost combat signatures.
-- `web/view.js` drives Three.js, procedural environments, skinned actors, particle effects and the lighting stack. `web/audio.js` handles local Web Audio.
-- [Armory notes](docs/armory.md), [audio notes](docs/audio.md) and [combat playtests](docs/playtest.md) document the systems and their limitations.
+- `src/` contains the 90 Hz Rust simulation, hit detection, enemy patterns, spatial queries and WebAssembly exports. It has no external Rust crate dependencies.
+- `web/game.js` coordinates combat, inventory and saves. `web/engine.js` decodes the WebAssembly snapshot. `web/descent.js` owns routes and rewards.
+- `web/classes.js` manages character switching, armor sets and class talents. `web/armory.js` manages equipment and shared skills. `web/maze.js` and `web/expedition.js` run the Hollow Ways. `web/echo.js` records and resolves lost combat signatures.
+- `web/view.js` drives Three.js, procedural rooms, articulated characters, effects and lighting. `web/low-view.js` and its supporting modules draw the same simulation on a 2D canvas when compatibility mode is active.
+- [Armory notes](docs/armory.md) and [audio notes](docs/audio.md) cover progression and sound.
 
-The cover illustration and equipment artwork are generated assets. The 3D models, rooms, animation and music are built in code. Licenses for Three.js, Cinzel and DM Sans are in `art/` and included in the standalone page.
-
+The cover, class portraits and equipment artwork are generated assets. The 3D models, rooms, animation and music are built in code. Licenses for Three.js, Cinzel and DM Sans are in `art/` and included in the standalone page.

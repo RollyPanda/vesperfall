@@ -64,6 +64,11 @@ export function cue(name,value=0,shift=0,random=Math.random){
       tune('lyre',62,.253,.046)
       break
     case 'skill':
+      if(value===3){
+        play('drum',.4,-5);play('swell',.23,2);play('sub',.2,-3)
+        flourish([50,57,62],.09,.075)
+        break
+      }
       play('swell',.184,value===1?8:11)
       play('sub',.196,5);play('blade',.159,5)
       tune('glass',value===1?69:74,.122)
@@ -165,6 +170,11 @@ export function cue(name,value=0,shift=0,random=Math.random){
       }else play('spell',.18,-8)
       break
     case 'shot':
+      if(value>=7){
+        play('blade',.13,value===9?-6:12);play('tap',.21,4)
+        tune('lyre',value===8?62:55,.14,.003,0,.17)
+        break
+      }
       play(value===0?'blade':'spell',.225,value===0?9:5)
       if(value===0)play('tap',.234,-4)
       if(value===4)play('ring',.125,1)

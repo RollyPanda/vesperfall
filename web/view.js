@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {createActor} from './actors.js'
 import {buildMaze} from './world-maze.js'
-import {blocked,segment} from './maze.js'
+import {segment} from './maze.js'
 import {buildWorld} from './world.js'
 import {Atmosphere} from './atmosphere.js'
 import {Effects} from './effects.js'
 import {Relics3D} from './props.js'
-import {DYES,distance} from './descent.js'
+import {DYES} from './descent.js'
 
 const smooth=(s,dt)=>1-Math.exp(-s*dt)
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
@@ -32,8 +32,8 @@ export class GameView{
     this.atmo=new Atmosphere(this.renderer,this.scene)
     this.fx=new Effects(this.scene)
     this.actors=new Map()
-    this.yaw=0;this.pitch=0;this.zoom=0;this.lock=0
-    this.life=0;this.time=0;this.free=0;this.shake=0;this.pain=0;this.stop=0
+    this.yaw=0;this.pitch=0;this.zoom=0
+    this.life=0;this.time=0;this.shake=0;this.pain=0;this.stop=0
     this.autoScale=1
     this.w=innerWidth;this.h=innerHeight
     this.resize()
@@ -56,7 +56,7 @@ export class GameView{
     this.world=(room.maze?buildMaze:buildWorld)(room,{quality:this.options.quality})
     this.scene.add(this.world.root);this.atmo.biome(room)
     this.props=new Relics3D(this.scene,room)
-    this.yaw=0;this.pitch=0;this.lock=0;this.free=0;this.life=0;this.pain=0;this.shake=0
+    this.yaw=0;this.pitch=0;this.life=0;this.pain=0;this.shake=0
     this.eye=room.checkpoint?{...room.checkpoint}:{x:0,z:room.startZ};this.camDist=5
   }
   clear(){
@@ -71,7 +71,7 @@ export class GameView{
     this.actors.delete(id);this.fx.release(id)
   }
   outfit(look){
-    if(this.look.weapon===look.weapon&&this.look.dye===look.dye&&this.look.tier===look.tier)return
+    if(this.look.role===look.role&&this.look.weapon===look.weapon&&this.look.dye===look.dye&&this.look.tier===look.tier)return
     this.look=look;this.drop(0);this.drop(99)
   }
   mesh(b,dt,t){
@@ -81,9 +81,9 @@ export class GameView{
     if(b.hp<=0&&id!==0&&b.elapsed>1.2){if(a)this.drop(id);return}
     if(!a){
       const rival=b.kind==='revenant'
-      const {weapon,tier,dye}=rival?this.room.remnant:this.look
+      const {weapon,tier,dye,role=0}=rival?this.room.remnant:this.look
       a=createActor({kind:hero||rival?'hero':b.kind==='dummy'?'guard':b.kind,elite:!!b.elite,biome:this.room.biome,
-        weapon,tier,dye:rival?0x7111a3:DYES[dye][1],ghost:id===99})
+        weapon,role,tier,dye:rival?0x7111a3:DYES[dye][1],ghost:id===99})
       if(rival){
         a.mesh.material.color.set(0xc289ff)
         a.mesh.material.emissive.set(0x671a87)
@@ -107,62 +107,24 @@ export class GameView{
       const heat=b.action==='windup'?b.phase:.13
       a.mesh.material.emissive.setRGB(.14+heat*.44+b.hit,.018+heat*.09+b.hit*.6,(b.enraged?.047:.34)+heat*.3+b.hit)
       if(b.hp>0){
-        this.fx.stamp(b.x,b.z,1.11,b.enraged?0xff4856:0xde5aff,3,.7)
         this.fx.sparks.add(b.x+.47*Math.sin(t*7),.7,b.z+.5*Math.cos(t*7),0xf582ff,.24,.65,0,1.4,0)
       }
     }
-    this.fx.trail(a,b,dt)
+    const bow=hero?this.look.role===2:b.kind==='revenant'&&this.room.remnant.role===2
+    if(!bow)this.fx.trail(a,b,dt)
   }
   aim(deltaX,deltaY){
     this.yaw=wrap(this.yaw+deltaX*this.options.sensitivity)
     this.pitch=clamp(this.pitch+deltaY*this.options.sensitivity*(this.options.invert?-1:1),-.15,.58)
-    this.free=2.3
   }
   direction(){
     return {x:Math.sin(this.yaw),z:-Math.cos(this.yaw)}
   }
-  target(d,cycle=false){
-    const {x,z}=this.direction(),b=d.hero
-    const list=d.foes.filter(f=>f.hp>0&&f.kind!=='urn'&&!blocked(this.room,b,f))
-    const score=f=>distance(f,b)*.5-((f.x-b.x)*x+(f.z-b.z)*z)*2.1/Math.max(1,distance(f,b))
-    list.sort((a,b)=>score(a)-score(b))
-    let i=list.findIndex(f=>f.id===this.lock)
-    if(!list.length||i>=0&&!cycle)this.lock=0
-    else this.lock=list[(i+1)%list.length].id
-    this.free=0
-    return this.lock
-  }
   frame(d,dt){
     const camera=this.camera,b=d.hero,r=this.room
-    this.free=Math.max(0,this.free-dt)
-    let locked=d.foes[this.lock-1]
-    if(!locked||locked.hp<=0){
-      if(this.lock){
-        this.lock=0
-        if(this.options.assist)this.target(d)
-      }
-      locked=d.foes[this.lock-1]
-    }
-    const fighting=['light','heavy','charge','parry','leap','guard'].includes(b.action)
-    if(locked&&blocked(r,b,locked)){locked=null;this.lock=0}
-    let closest=null,best=1e6
-    for(const f of d.foes){
-      if(f.hp<=0||f.kind==='urn'||blocked(r,b,f))continue
-      const dist=distance(f,b)
-      if(dist<best){best=dist;closest=f}
-    }
-    const assist=this.options.assist&&!this.free&&best<6
-    if(locked||assist&&fighting){
-      const angle=locked?Math.atan2(locked.x-b.x,b.z-locked.z):Math.atan2(b.dx,-b.dz)
-      const diff=wrap(angle-this.yaw)
-      const goal=locked?diff:Math.sign(diff)*Math.max(0,Math.abs(diff)-.3)
-      const change=goal*smooth(locked?6:3.1,dt)
-      const max=dt*(locked?3.75:2.45)
-      this.yaw=wrap(this.yaw+clamp(change,-max,max))
-    }
-    if(!this.free)this.pitch*=Math.exp(-dt*1.15)
     const {x:dx,z:dz}=this.direction()
-    const close=clamp((8.2-best)/6,0,1),combat=locked?.85:close
+    // Keep the camera independent of nearby enemies, even during charges.
+    const combat=this.look.role===2?.46:.7
     const motion=this.options.motion
     const chase=motion?smooth(24,dt):1
     this.eye.x+=(b.x-this.eye.x)*chase;this.eye.z+=(b.z-this.eye.z)*chase
@@ -197,7 +159,10 @@ export class GameView{
     dist=this.camDist
     const tight=1-dist/wantDist
     const height=3.04+combat*1.44+this.pitch*3.15+this.zoom*.4+Math.max(0,b.y)*.23
-    const pitch=Math.atan2(height-1.01,dist+.32)-.176+this.pitch*.47+combat*.072+tight*.14
+    // A shortened boom must never flip the camera over the hero and make
+    // a forward leap appear to head backwards.
+    const limit=1.19+clamp((1.62-dist)*.14,0,.185)
+    const pitch=Math.min(limit,Math.atan2(height-1.01,dist+.32)-.176+this.pitch*.47+combat*.072+tight*.14)
     if(r.maze){
       // Clip the final shoulder offset as well as the main camera boom.
       const pos={x:x-dx*dist,z:z-dz*dist}
@@ -214,6 +179,7 @@ export class GameView{
       camera.fov+=(fov-camera.fov)*smooth(7,dt)
       camera.updateProjectionMatrix()
     }
+    this.sight={x:x-dx*dist,y:height,z:z-dz*dist,pitch,aspect:camera.aspect,fov:camera.fov}
     camera.updateMatrixWorld()
     this.shake*=Math.exp(-dt*14);this.pain=Math.max(0,this.pain-dt*3.4)
   }
@@ -247,7 +213,7 @@ export class GameView{
     if(d.ghost)this.mesh(d.ghost,dt,t)
     else if(this.actors.has(99))this.drop(99)
     this.world.update(t,dt,this.camera,d.hero)
-    this.fx.update(d,dt,this.lock)
+    this.fx.update(d,dt,this.look.role||0)
     this.props.update(d,t,stage,this.fx,this.camera.position)
     this.atmo.draw(this.camera,d,t,this.pain,dt)
   }

@@ -52,8 +52,8 @@ pub extern "C" fn wall(x: f32, z: f32, hx: f32, hz: f32) {
     });
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn revenant(weapon: u32, moves: u32, count: u32) {
-    game(|g| g.revenant = crate::revenant::Revenant::new(weapon, moves, count));
+pub extern "C" fn revenant(weapon: u32, moves: u32, count: u32, role: u32) {
+    game(|g| g.revenant = crate::revenant::Revenant::for_role(weapon, moves, count, role));
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn spawn(kind: usize, x: f32, z: f32, hp: f32, power: f32, elite: u32) -> usize {
@@ -98,27 +98,40 @@ pub extern "C" fn control(id: u32, a: f32, b: f32) {
         4 => {
             g.hero.leap_cd = 0.;
             g.hero.skill_cd = 0.;
+            g.hero.power_cd = 0.;
             g.hero.stamina = g.stats[STAMINA];
         }
         _ => {}
     });
 }
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn step(mx: f32, mz: f32, dx: f32, dz: f32, buttons: u32, lock: usize) {
+pub extern "C" fn step(
+    mx: f32,
+    mz: f32,
+    dx: f32,
+    dz: f32,
+    buttons: u32,
+    camera_x: f32,
+    camera_z: f32,
+) {
     let mut dir = v(mx, mz);
     if dir.sq() > 1. {
         dir = dir.norm();
     }
     let mut aim = v(dx, dz);
-    if aim.sq() < 0.001 {
+    if !aim.sq().is_finite() || aim.sq() < 0.001 {
         aim = V::NORTH;
+    }
+    let mut camera = v(camera_x, camera_z);
+    if !camera.sq().is_finite() || camera.sq() < 0.001 {
+        camera = aim;
     }
     game(|g| {
         g.step(Input {
             dir,
             aim: aim.norm(),
             buttons,
-            lock,
+            camera: camera.norm(),
         })
     });
 }
@@ -175,6 +188,8 @@ pub extern "C" fn snapshot() -> *const f32 {
                 g.history.len() as f32,
                 h.guard_lock,
                 g.start_lock,
+                h.power_cd,
+                h.power_time,
             ]);
             push_body(&mut out, h.b);
             if let Some(ghost) = g.ghost {

@@ -1,6 +1,8 @@
 // Seeded encounter graph. Scenery, offers, the combat RNG and the armory all use
 // independent streams. A graphics setting or a long pause can't change loot.
 import * as A from './armory.js'
+import * as C from './classes.js'
+import {MODES,affliction} from './peril.js'
 
 export function random(seed){
   let s=seed|0
@@ -28,7 +30,7 @@ export const ENEMIES={
   revenant:['The Unquiet Echo','A shape left by a previous defeat. It borrows your weapon and follows your last moves. At half health, escape the quake and watch the order reverse.'],
   guard:['Vigil Knight','The old guard still keeps the same watch. Parry the flash of steel or slip behind the sword.'],
   hound:['Rift Hound','A hungry shape sewn from broken cloaks. Step across its charge after the line stops turning.'],
-  archer:['Vow Archer','Its arrows break on pillars. Parry just before impact to send an arrow home.'],
+  archer:['Vow Archer','Its arrows break on pillars. Aim your guard and parry to redirect the arrow.'],
   maul:['Bell Keeper','Break its posture with heavy blows. Dodge the full ring of a ground slam.'],
   seer:['Censer Seer','Keeps a safe distance and calls down stars. Close the gap with a leap.'],
   duelist:['Hushblade','A quick slash follows its lunge. Save a little stamina to guard on landing.'],
@@ -86,7 +88,7 @@ export const RELICS=[
   ['pulse','Last Pulse','focus','Gain 80% more focus while below half health.',19],
   ['frost','Frost Bell','leap','Leap slams slow victims for three seconds.',20],
   ['iron','Iron Lung','shield','Landing a heavy attack restores 18 stamina.',21],
-  ['pike','Penumbral Edge','glaive','Deal 28% more melee damage beyond 2.9 m.',22],
+  ['pike','Penumbral Edge','glaive','Deal 28% more damage with melee hits beyond 2.9 m or bow shots beyond 9 m.',22],
   ['foot','Featherstep','dodge','Your first roll every 2.4 seconds can chain instantly.',23],
   ['glass','Broken Cathedral','gem','Enemies explode on death for 135% base damage.',24],
   ['dagger','Ichor Fang','blade','+13% crit chance and +22% crit damage.',null,{crit:13,critDamage:22}],
@@ -120,24 +122,29 @@ export const bossOf=depth=>depth%4===0?BOSSES[cycleOf(depth)/4-1]:null
 export const rewardBonus=run=>OATHS.reduce((a,o)=>a+(run.oaths.includes(o.id)?o.reward:0),0)
 // Arts are chosen per weapon class, independent of the equipped item.
 // A temporary training loadout can try locked techniques without saving them.
-export const skilled=(save,w)=>save.book.mastery[w]>=MASTERY[1]
+export const masteryCount=(save,w)=>C.roleOf(save)?C.kills(save):save.book.mastery[w]
+export const skilled=(save,w)=>masteryCount(save,w)>=MASTERY[1]
 export function artChoice(save,w,trial){
-  if(trial)return trial[w]===1?1:0
-  return skilled(save,w)&&save.settings.arts?.[w]===1?1:0
+  const slot=C.roleOf(save)?0:w
+  if(trial)return trial[slot]===1?1:0
+  return skilled(save,w)&&save.settings.arts?.[slot]===1?1:0
+}
+export function alternatives(save,w){
+  return C.current(save).arts??[WEAPON_ARTS[w],MASTER_ARTS[w]]
 }
 export function technique(save,w,trial){
-  return artChoice(save,w,trial)?MASTER_ARTS[w]:WEAPON_ARTS[w]
+  return alternatives(save,w)[artChoice(save,w,trial)]
 }
 export function selectArt(save,w,choice,trial){
   if(!Number.isInteger(w)||w<0||w>2||![0,1].includes(choice))return false
   if(choice&&!trial&&!skilled(save,w))return false
   if(choice===artChoice(save,w,trial))return false
   const set=trial||(save.settings.arts??=[0,0,0])
-  set[w]=choice
+  set[C.roleOf(save)?0:w]=choice
   return true
 }
 export function baseSheet(save,preview=null,trial=null){
-  const s=A.stats(save.armory,preview)
+  const s=C.modifyStats(save,A.stats(save.armory,preview),preview)
   const rank=weaponRank(save.book.mastery[s.weapon])
   s.damage+=rank*0.7;s.stagger+=rank*2
   if(artChoice(save,s.weapon,trial))s.perks|=1<<25
@@ -158,7 +165,7 @@ export function unlockedDyes(book){
 }
 export function newSave(seed=1){
   return {version:1,armory:A.createArmory(seed),run:null,
-    settings:{music:0.34,sound:0.64,muted:false,quality:1,sensitivity:1,shake:0.58,assist:true,
+    settings:{music:0.34,sound:0.64,muted:false,quality:1,sensitivity:1,shake:0.46,guide:true,
       numbers:true,tips:true,motion:true,mode:'normal',dye:0,invert:false,fov:60},
     book:{runs:0,wins:0,depth:0,kills:{},mastery:[0,0,0],parries:0,evades:0,crit:0,
       best:0,rooms:0,echo:0,relics:[],secrets:0,oathWin:0,medals:[],totalTime:0,fastest:0,lastRun:null}}
@@ -198,10 +205,12 @@ export function buildRoom(run){
   const rx=home?13:boss?15:12+Math.floor(rand()*4)
   const rz=home?15:boss?17:14+Math.floor(rand()*4)
   const startZ=rz-4.5
-  const gates=routes(run.seed,depth+1).map((type,i)=>({type,x:i===0?-5:5,z:-rz}))
+  const gates=routes(run.seed,depth+1).map((type,i)=>({type,curse:affliction(run.seed,run.mode,depth+1,type),x:i===0?-5:5,z:-rz}))
+  const profile=MODES[run.mode]||MODES.normal
   const room={seed,depth,biome,type,home,practice,rx,rz,gates,startZ,boss,pillars:[],spawns:[],waves:[],
+    curse:affliction(run.seed,run.mode,depth,type),
     name:boss?BOSS_ROOMS[step/4-1]:practice?'Hall of Measures':intro?'The First Seal':pick(rand,CHAMBERS[biome]),
-    delay:intro?1.1:0.65,pace:run.oaths.includes('haste')?1.18:1,route:ROUTES[type]}
+    delay:intro?1.1:0.65,pace:practice?1:profile.pace*(run.oaths.includes('haste')?1.18:1),route:ROUTES[type]}
   if(!home){
     const shape=boss?0:Math.floor(rand()*5)
     const layouts=[
@@ -216,9 +225,9 @@ export function buildRoom(run){
   }
   room.interior=!boss&&!intro&&!practice&&(['ward','vault','shrine'].includes(type)||step===6||step===10)
   if(room.interior)room.pillars=[-4,4].flatMap(z=>[-4.6,4.6].map(x=>({x,z,r:.97})))
-  const difficulty=run.mode==='story'?0.68:run.mode==='nightmare'?1.45:1
+  const difficulty=practice?1:profile.power
   const loop=Math.floor((depth-1)/12)
-  const hp=(1+(step-1)*0.042+loop*0.57)*(run.mode==='story'?0.86:run.mode==='nightmare'?1.34:1)
+  const hp=(1+(step-1)*0.042+loop*0.57)*(practice?1:profile.hp)
   const power=(1+(step-1)*0.039+loop*0.42)*difficulty*(run.oaths.includes('fury')?1.35:1)
   const unit=(kind,x,z,elite=false)=>({kind,x,z,elite,hp:hp*(intro||boss||practice?1:1.27+step*.012),power})
   const safe=(p,others)=>room.pillars.every(o=>distance(p,o)>o.r+1.35)&&others.every(o=>distance(p,o)>2.12)
@@ -239,10 +248,16 @@ export function buildRoom(run){
   if(!run.claimed){
     if(intro){
       room.spawns=[unit('guard',-1.75,1.25),unit('guard',2.9,-3.7)]
+      if(run.mode!=='story')room.spawns.push(unit('archer',-3.9,-8.2,run.mode==='abyss'))
     }else if(practice){
       room.spawns=[unit('dummy',0,3),unit('dummy',-3.7,0),unit('dummy',3.7,0)]
     }else if(boss){
       room.spawns.push(unit(boss,0,-3.8))
+      if(run.mode!=='story'){
+        const minion=step===4?'hound':step===8?'archer':'duelist'
+        room.escort=[unit(minion,5,-rz+3.3,run.mode==='abyss')]
+        if(['nightmare','abyss'].includes(run.mode))room.escort.push(unit('guard',-5,-rz+3.3))
+      }
     }else if(!home){
       if(type==='ward')room.spawns.push(unit('beacon',0,-5.3))
       const frontline=step<4?['hound','guard','guard']:['maul','duelist','guard','hound']
@@ -257,7 +272,9 @@ export function buildRoom(run){
         room.waves=[place([pick(rand,frontline),pick(rand,rear),'guard',...(step>7?['duelist']:[])])]
       }
       if(type==='shrine')party=['duelist','guard',...(step>4?['seer']:[])]
-      room.spawns.push(...place(party,type==='elite'))
+      if(run.mode!=='story'&&type!=='elite'&&type!=='horde')party.push(pick(rand,frontline))
+      if(run.mode==='abyss')party.push(pick(rand,rear))
+      room.spawns.push(...place(party,type==='elite'||run.mode==='abyss'||run.mode==='nightmare'&&step>=5))
     }
     if(run.oaths.includes('eclipse')&&!practice&&type!=='vault'&&type!=='trader')room.spawns.push(...place([pick(rand,['guard','hound','archer'])],true))
     if(!home&&!boss)room.spawns.push(...place(['urn','urn']))
@@ -327,7 +344,9 @@ export function claim(save,vitals,stats,secret=false){
   logBattle(save,stats)
   r.claimed=true;r.rooms++;b.rooms++
   if(secret){r.secrets++;b.secrets++}
-  const bonus=(1+rewardBonus(r)/100)*(r.mode==='nightmare'?1.3:1)
+  const profile=MODES[r.mode]||MODES.normal
+  const curse=affliction(r.seed,r.mode,r.depth,r.type)
+  const bonus=(1+rewardBonus(r)/100+(curse?.15:0))*profile.rewards
   const progress=Math.min(11,depth-1)
   const xp=Math.round((90+progress*4+(boss?105:0)+(type==='horde'?55:0))*bonus)
   const silver=Math.round((22+progress*2+(boss?54:0)+(secret?42:0))*bonus)
@@ -339,7 +358,7 @@ export function claim(save,vitals,stats,secret=false){
   r.hp=vitals.hp;r.energy=vitals.energy;r.flasks=vitals.flasks
   syncHealth(save,base.hp)
   const max=sheet(save).hp
-  const heal=Math.round(max*(boss?0.4:type==='trader'?0.34:0.12))
+  const heal=Math.round(max*(boss?.4:type==='trader'?.34:profile.heal))
   const healed=Math.max(0,Math.min(max-r.hp,heal))
   r.hp+=healed
   if(boss)r.flasks=maxFlasks(r)

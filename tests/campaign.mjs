@@ -29,7 +29,7 @@ const controller=await build({stdin:{contents:`
   }`,resolveDir:process.cwd()},bundle:true,format:'iife',write:false})
 await mkdir('tests/output',{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,
-  args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+  args:[process.env.NO_GL?'--disable-webgl':'--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 try{
   const page=await browser.newPage({offline:true,viewport:{width:1024,height:640}})
   const errors=[]
@@ -46,7 +46,7 @@ try{
   const click=a=>target(a).click()
   const key=k=>page.keyboard.press(k)
   const ready=name=>page.waitForSelector('body[data-page="'+name+'"]')
-  const shot=name=>page.screenshot({path:'tests/output/campaign-'+name+'.png',animations:'disabled'})
+  const shot=name=>page.screenshot({path:'tests/output/'+(process.env.NAME||'')+'campaign-'+name+'.png',animations:'disabled'})
   const stats=()=>page.evaluate(()=>{
     const g=window.__game,r=g.run,b=g.save.book
     return {depth:r.depth,claimed:r.claimed,type:r.type,won:r.won,mastery:b.mastery[0],
@@ -74,6 +74,7 @@ try{
   for(let index=0;index<route.length;index++){
     const depth=index+1,type=route[index]
     await ready('play')
+    assert.equal(await page.locator('#compat-world').count(),process.env.NO_GL?1:0)
     const encounter=await page.evaluate(()=>window.encounter())
     console.log(depth,type,encounter.stage,encounter.ticks)
     assert.equal(encounter.type,type)

@@ -1,3 +1,4 @@
+import * as C from './classes.js'
 import {validExcursion} from './maze.js'
 import {validArmory,RUNES} from './armory.js'
 import {DYES,MEDALS,MASTERY,ENEMIES,ROUTES,OATHS,RELICS,hash,newSave,routes} from './descent.js'
@@ -7,30 +8,45 @@ const SLOTS=[PREFIX+'dawn',PREFIX+'dusk']
 const ok=(n,low=0,high=Number.MAX_SAFE_INTEGER)=>Number.isFinite(n)&&n>=low&&n<=high
 const ints=(n,low,high)=>Number.isInteger(n)&&ok(n,low,high)
 const known=(a,set)=>Array.isArray(a)&&a.length<=set.length&&new Set(a).size===a.length&&a.every(v=>set.includes(v))
-const trace=a=>Array.isArray(a)&&a.length<=6&&a.every(x=>ints(x,0,6))
+const trace=a=>Array.isArray(a)&&a.length<=6&&a.every(x=>ints(x,0,7))
 const bool=v=>typeof v==='boolean'
 const allowedOaths=OATHS.map(o=>o.id),loot=RELICS.map(r=>r.id)
-const mode=x=>['normal','nightmare','story'].includes(x)
+const mode=x=>['normal','nightmare','story','abyss'].includes(x)
 function validSummary(s){
   return s===null||(s&&ints(s.seed,1,0xffffffff)&&ints(s.depth,1)&&['fallen','retired','victory'].includes(s.result)&&
     known(s.oaths,allowedOaths)&&['rooms','kills','parries','time','silver','secrets'].every(k=>ok(s[k])))
 }
+function validKit(kit,role){
+  if(!kit||!validArmory(kit.armory)||!C.validPath(kit.armory)||!ints(kit.dye,0,DYES.length-1))return false
+  const {mastery,arts}=kit
+  if(!Array.isArray(mastery)||mastery.length!==3||!mastery.every(n=>ints(n)))return false
+  if(arts===undefined)return true
+  if(!Array.isArray(arts)||arts.length!==3||!arts.every(i=>ints(i,0,1)))return false
+  if(role===0)return arts.every((v,w)=>!v||mastery[w]>=MASTERY[1])
+  return !arts[1]&&!arts[2]&&(!arts[0]||mastery.reduce((a,b)=>a+b,0)>=MASTERY[1])
+}
 export function validSave(s){
   try{
-    if(s.version!==1||!validArmory(s.armory))return false
+    if(s.version!==1||!C.validRole(s.role===undefined?0:s.role))return false
     const {book:b,settings:o,run:r}=s
-    if(o.arts!==undefined&&(!Array.isArray(o.arts)||o.arts.length!==3||
-      !o.arts.every((v,w)=>ints(v,0,1)&&(!v||b.mastery[w]>=MASTERY[1]))))return false
+    const role=C.roleOf(s)
+    if(!validKit(C.kitOf(s,role),role))return false
+    if(s.roster!==undefined){
+      if(!Array.isArray(s.roster)||s.roster.length!==C.ROLES.length||s.roster[role]!==null||
+        !s.roster.every((entry,i)=>entry===null||validKit(entry,i)))return false
+    }else if(role!==0)return false
+    if(o.guide!==undefined&&!bool(o.guide))return false
+    if(o.software!==undefined&&!bool(o.software))return false
     if(!ok(o.music,0,1)||!ok(o.sound,0,1)||!ints(o.quality,0,2)||!ints(o.dye,0,DYES.length-1)
       ||!ok(o.shake,0,1)||!ok(o.fov,50,85)||!ok(o.sensitivity,0.1,4)||!mode(o.mode)
-      ||!['muted','assist','numbers','tips','motion','invert'].every(k=>bool(o[k])))return false
+      ||!['muted','numbers','tips','motion','invert'].every(k=>bool(o[k])))return false
     if(!['runs','wins','depth','parries','evades','crit','best','rooms','echo','secrets','oathWin','totalTime','fastest'].every(k=>ok(b[k]))
       ||!Array.isArray(b.mastery)||b.mastery.length!==3||!b.mastery.every(n=>ints(n))
       ||typeof b.kills!=='object'||Array.isArray(b.kills)||!Object.entries(b.kills).every(([k,v])=>Object.hasOwn(ENEMIES,k)&&ints(v))
       ||!known(b.medals,MEDALS.map(m=>m[0]))||!known(b.relics,loot)||!validSummary(b.lastRun))return false
     if(b.labyrinths!==undefined&&!ints(b.labyrinths))return false
     const f=b.remnant
-    if(f!==undefined&&(!f||!ints(f.seed,1,0xffffffff)||!ints(f.depth,1,100000)||!ints(f.weapon,0,2)||
+    if(f!==undefined&&(!f||f.role!==undefined&&!C.validRole(f.role)||!ints(f.seed,1,0xffffffff)||!ints(f.depth,1,100000)||!ints(f.weapon,0,2)||
       !ints(f.tier,0,5)||!trace(f.moves)||!known(f.relics,loot)||f.relics.length>3))return false
     if(b.heirloom!==undefined&&!loot.includes(b.heirloom))return false
     if(r===null)return true

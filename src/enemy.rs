@@ -244,7 +244,8 @@ impl Sim {
         match a.act {
             Act::Idle => {
                 f.b.turn(dir, 9.);
-                let ranged = matches!(f.kind, ARCHER | SEER | WIDOW);
+                let ranged = matches!(f.kind, ARCHER | SEER | WIDOW)
+                    || (f.kind == REVENANT && self.revenant.ranged);
                 let blocked = self.intercept(f.b.p, self.hero.b.p, 0.04);
                 let start = d <= trigger
                     && f.cd == 0.

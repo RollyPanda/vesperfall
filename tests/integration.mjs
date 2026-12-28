@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 const errors=[]
-const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:[process.env.NO_GL?'--disable-webgl':'--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 try{
   await mkdir('tests/output',{recursive:true})
   const page=await browser.newPage({offline:true,viewport:{width:+process.env.W||1280,height:+process.env.H||720}})
@@ -47,7 +47,7 @@ try{
       const h=g.data.hero,targets=g.data.foes.filter(f=>f.hp>0&&f.enemy)
       const t=targets.sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0]
       const dx=(t?.x??0)-h.x,dz=(t?.z??0)-h.z,dist=Math.hypot(dx,dz)||1
-      g.play(1/60,{dx:dx/dist,dz:dz/dist,mx:dist>2?dx/dist:0,mz:dist>2?dz/dist:0,buttons:1,lock:t?.id||0},false)
+      g.play(1/60,{dx:dx/dist,dz:dz/dist,mx:dist>2?dx/dist:0,mz:dist>2?dz/dist:0,buttons:1},false)
     }
     g.play(1/60)
     return g.stage.name

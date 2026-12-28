@@ -79,7 +79,7 @@ export const PERKS = freeze([
   'Your Echo replays two more attacks.',
   'Survive a lethal hit at 1 HP once per room.',
   'Perfect parries blast nearby foes.',
-  'Rolling launches a homing needle.',
+  'Rolling fires a needle along your aim.',
   'Your third light swing casts a ghost slash.',
 ])
 

@@ -1,10 +1,12 @@
 // The hall always edits a copy. The live profile remains the only source
 // for automatic saves, exports and the descent checkpoint.
 import * as A from './armory.js'
+import {roleOf,switchRole} from './classes.js'
 import {artChoice} from './descent.js'
 
-export function createHall(save,ascended=false){
+export function createHall(save,ascended=false,role=roleOf(save)){
   const kit=structuredClone({...save,run:null})
+  if(role!==roleOf(kit))switchRole(kit,role)
   const a=kit.armory
   if(ascended){
     a.level=A.MAX_LEVEL
@@ -12,7 +14,7 @@ export function createHall(save,ascended=false){
     for(const slot of A.SLOTS)a.slots[slot].rank=A.MAX_FORGE
     for(const r of A.RUNES)a.runes[r.id]=A.RUNE_THRESHOLDS.at(-1)
   }
-  return {kit,ascended,arts:[0,1,2].map(w=>artChoice(save,w))}
+  return {kit,ascended,arts:[0,1,2].map(w=>artChoice(kit,w))}
 }
 
 // Count only resolved damage events. A small, fixed five-second window

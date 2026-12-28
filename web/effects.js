@@ -185,6 +185,28 @@ function swoosh(){
   return mesh
 }
 
+const colors=[0xff7d4d,0xffdc73,0x68ffba,0xc088ff,0x83cfff]
+// The slender head and fletching read as an arrow even without bloom.
+// All shots share this geometry and the existing pool of mesh materials.
+function arrowGeometry(){
+  const vertices=[]
+  const tri=(a,b,c)=>vertices.push(...a,...b,...c)
+  for(let i=0;i<6;i++){
+    const pt=(n,r,z)=>[Math.cos(n*TAU/6)*r,Math.sin(n*TAU/6)*r,z]
+    const a=pt(i,.017,-.47),b=pt(i+1,.017,-.47),c=pt(i,.017,.24),d=pt(i+1,.017,.24)
+    tri(a,b,c);tri(c,b,d)
+    tri(pt(i,.068,.21),pt(i+1,.068,.21),[0,0,.55])
+    tri(pt(i,.068,.21),pt(i,.017,.13),pt(i+1,.068,.21))
+    if(i%2===0){
+      const fin=pt(i,.067,-.51),tip=pt(i,.017,-.25)
+      tri(a,fin,tip);tri(tip,fin,pt(i,.057,-.34))
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  return geo
+}
+
 export class Effects{
   constructor(parent){
     this.root=new T.Group();parent.add(this.root)
@@ -192,6 +214,7 @@ export class Effects{
     this.marks=[];this.rings=[];this.curves=[];this.shots=[];this.ribbons=new Map()
     this.sparks=new Sparks(this.root)
     this.bolt=new T.OctahedronGeometry(1,1)
+    this.arrow=arrowGeometry()
     this.palette=worldPalette(0)
     this.ambient=0;this.rng=random(17355)
   }
@@ -256,7 +279,19 @@ export class Effects{
   event(e){
     const {x,z,a,b,c,id}=e,p=this.sparks,yaw=Math.atan2(e.dx,e.dz)
     switch(e.type){
+      case 'skill':{
+        if(a===3){
+          const color=colors[b]??amber
+          this.ring(x,z,2.55,color,.47)
+          for(let i=0;i<36;i++){
+            const angle=TAU*i/36,dx=Math.cos(angle),dz=Math.sin(angle)
+            p.add(x+dx*.68,.14,z+dz*.68,color,.18,.52,dx*.32,1.9+Math.random()*2.5,dz*.32,0,3.1)
+          }
+        }
+        break
+      }
       case 'swing':{
+        if(a<.05||b<.01)break
         const color=id?0x998aff:c>=4?amber:blue
         if(c===8){p.burst(x,.48,z,color,49,5.6,.31,1.35);this.ring(x,z,a,color);break}
         this.slash(x,1.04,z,a*.96,b,yaw,c%2?.18:-.22,color)
@@ -288,12 +323,12 @@ export class Effects{
       }
     }
   }
-  update(d,dt,lock){
+  update(d,dt,role=0){
     this.t=d.time;this.count=0
     for(const e of d.events)this.event(e)
     for(const f of d.foes){
       if(f.hp<=0)continue
-      if(f.id===lock)this.stamp(f.x,f.z,f.r+0.62,amber,3,.8,.065)
+      if(f.kind==='revenant')this.stamp(f.x,f.z,1.11,f.enraged?0xff4856:0xde5aff,3,.7)
       if(f.action==='windup'){
         const line=f.pattern==='rush'||f.pattern==='arrow'
         const skip=['rain','siphon','summon','spiral'].includes(f.pattern)
@@ -342,17 +377,26 @@ export class Effects{
       const s=d.shots[i]
       let m=this.shots[i]
       if(!m){
-        m=new T.Mesh(this.bolt,new T.MeshBasicMaterial({color:0xffffff}))
+        m=new T.Mesh(this.bolt,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}))
         this.root.add(m);this.shots.push(m)
       }
       m.visible=true
-      const c=[0xff872b,0xff4093,blue,0xb4faff,white,scarlet,pink][s.kind]
+      const arrow=s.kind>=7
+      const c=[0xff872b,0xff4093,blue,0xb4faff,white,scarlet,pink,role===3?0xe49bff:0xffdfa0,0x77ffbb,0x82d3ff][s.kind]
+      m.geometry=arrow?this.arrow:this.bolt
       m.position.set(s.x,1.05,s.z)
       m.material.color.set(c).multiplyScalar(3.7)
       m.scale.set(s.r,s.r,s.r*1.1+.33)
       m.rotation.y=Math.atan2(s.dx,s.dz)
       if(s.kind===2)m.scale.set(s.r*1.4,.085,.31)
-      this.sparks.add(s.x,1,s.z,c,s.r*2,.23,-s.dx,0,-s.dz,0,3.5)
+      if(arrow){
+        m.scale.set(1,1,s.kind===9?1.86:role===3?.57:1.03)
+        m.material.color.set(c).multiplyScalar(s.kind===7?1.8:2.7)
+        for(let n=0;n<3;n++){
+          const l=(.3+n*.27)
+          this.sparks.add(s.x-s.dx*l,1.05,s.z-s.dz*l,c,.16,.15,0,0,0,0,1.65)
+        }
+      }else this.sparks.add(s.x,1,s.z,c,s.r*2,.23,-s.dx,0,-s.dz,0,3.5)
     }
     for(let i=d.shots.length;i<this.shots.length;i++)this.shots[i].visible=false
     this.ambient+=dt*39
@@ -361,12 +405,16 @@ export class Effects{
       const r=this.rng
       this.sparks.add((r()-.5)*30,r()*7,(r()-.5)*32,r()>.5?amber:this.palette.magic,.06+r()*.16,4,.3,.25+r()*.35,.18,.07,2.1)
     }
+    if(d.buff>0){
+      const a=d.time*6.2,x=.61*Math.cos(a),z=.61*Math.sin(a)
+      this.sparks.add(d.hero.x+x,.63,d.hero.z+z,colors[role],.18,.4,-z,1.2,x,0,2.6)
+    }
     if(d.ghost)this.sparks.add(d.ghost.x,.35+Math.random(),d.ghost.z,blue,.53,.5,0,.62,0)
     if(d.hero.action==='dodge')this.sparks.add(d.hero.x,.31,d.hero.z,blue,.9,.28,0,.22,0)
     this.sparks.update(dt)
   }
   dispose(){
-    this.root.removeFromParent();this.sparks.dispose();this.plane.dispose();this.bolt.dispose()
+    this.root.removeFromParent();this.sparks.dispose();this.plane.dispose();this.bolt.dispose();this.arrow.dispose()
     for(const r of this.ribbons.values())r.dispose()
     for(const m of this.curves)m.geometry.dispose()
     for(const m of [...this.curves,...this.rings,...this.marks,...this.shots])m.material.dispose()

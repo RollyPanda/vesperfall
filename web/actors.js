@@ -20,8 +20,9 @@ export function createActor(opts={}){
   const {kind='hero',biome=0,elite=false,weapon=0,tier=0,dye,ghost=false}=opts
   if(!Object.hasOwn(heightMap,kind))throw new Error('Unknown Vesperfall character '+kind)
   const hero=kind==='hero',beast=kind==='hound'
-  const options={kind,biome,elite,weapon,tier:hero?tier:0,dye,ghost}
-  const key=hero?[kind,weapon,tier,dye==null?'default':new T.Color(dye).getHexString()].join('/'):
+  const role=hero&&Number.isInteger(opts.role)&&opts.role>=0&&opts.role<=4?opts.role:0
+  const options={kind,biome,elite,weapon,tier:hero?tier:0,dye,ghost,role}
+  const key=hero?[kind,role,weapon,tier,dye==null?'default':new T.Color(dye).getHexString()].join('/'):
     [kind,biome,elite].join('/')
   let template=templates.get(key)
   if(!template){
@@ -46,10 +47,13 @@ export function createActor(opts={}){
   const {data}=template
   const hilt=socket(b[data.weaponBone],'hilt',data.hilt)
   const tip=socket(b[data.weaponBone],'tip',data.tip)
+  const offTip=data.offhand?socket(b['hand1'],'offTip',data.offhand.tip):null
+  const offHilt=data.offhand?socket(b['hand1'],'offHilt',data.offhand.hilt):null
   const motion=beast?beastMotion(b):humanMotion(b,options,data)
-  let disposed=false
+  let disposed=false,leftLead=false
   function update(state={},dt=0){
     motion(state,Math.max(0,Math.min(.125,dt)))
+    leftLead=!!offTip&&state.action==='light'&&state.combo===1
     if(!ghost){
       const {hit=0,glow=0}=state
       const flash=hit*hit*1.44
@@ -70,5 +74,7 @@ export function createActor(opts={}){
   }
   update()
   root.updateMatrixWorld(true)
-  return {root,mesh,tip,hilt,height,update,dispose}
+  return {root,mesh,role,height,update,dispose,
+    get tip(){return leftLead?offTip:tip},get hilt(){return leftLead?offHilt:hilt},
+    offTip,offHilt}
 }

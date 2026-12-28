@@ -1,4 +1,4 @@
-use crate::{sim::Sim, types::*};
+use crate::{orders::Role, sim::Sim, types::*};
 use std::f32::consts::PI;
 
 pub struct Hero {
@@ -11,6 +11,8 @@ pub struct Hero {
     pub regen_delay: f32,
     pub leap_cd: f32,
     pub skill_cd: f32,
+    pub power_cd: f32,
+    pub power_time: f32,
     pub roll_cd: f32,
     pub dodge_bank: f32,
     pub counter: f32,
@@ -21,6 +23,8 @@ pub struct Hero {
     pub streak: u32,
     pub streak_timer: f32,
     pub buffered: u32,
+    pub queued_aim: V,
+    pub queued_camera: V,
     pub queue_time: f32,
     pub evade: f32,
     pub last_buttons: u32,
@@ -42,6 +46,8 @@ impl Hero {
             regen_delay: 0.,
             leap_cd: 0.,
             skill_cd: 0.,
+            power_cd: 0.,
+            power_time: 0.,
             roll_cd: 0.,
             dodge_bank: 0.,
             counter: 0.,
@@ -52,6 +58,8 @@ impl Hero {
             streak: 0,
             streak_timer: 0.,
             buffered: 0,
+            queued_aim: V::NORTH,
+            queued_camera: V::NORTH,
             queue_time: 0.,
             evade: 0.,
             last_buttons: 0,
@@ -65,14 +73,23 @@ impl Hero {
     pub fn buffer(&mut self, input: Input) {
         let new = input.buttons
             & !self.last_buttons
-            & (LIGHT | HEAVY | DODGE | LEAP | ECHO | DRINK | SKILL | GUARD);
+            & (LIGHT | HEAVY | DODGE | LEAP | ECHO | DRINK | SKILL | GUARD | POWER);
         if new != 0 {
             self.buffered = new;
-            self.queue_time = 0.19;
+            self.queued_aim = input.aim;
+            self.queued_camera = input.camera;
+            let a = self.b.anim;
+            // The short class shout is setup for the next move. Even a tap
+            // immediately after G should survive the rest of its animation.
+            self.queue_time = if a.act == Act::Echo && a.combo == 3 {
+                (a.duration - a.elapsed + 2. * DT).max(0.19)
+            } else {
+                0.19
+            };
         }
         self.last_buttons = input.buttons;
     }
-    pub fn restore(&mut self, stats: &[f32; 19], amount: f32) {
+    pub fn restore(&mut self, stats: &[f32; STAT_COUNT], amount: f32) {
         self.stamina = (self.stamina + amount).min(stats[STAMINA]);
     }
     fn spend(&mut self, amount: f32) {
@@ -86,6 +103,8 @@ impl Hero {
             &mut self.regen_delay,
             &mut self.leap_cd,
             &mut self.skill_cd,
+            &mut self.power_cd,
+            &mut self.power_time,
             &mut self.roll_cd,
             &mut self.dodge_bank,
             &mut self.counter,
@@ -131,8 +150,14 @@ impl Sim {
             }
             return false;
         }
-        let guard =
-            self.hero.b.anim.act == Act::Guard && self.hero.b.dir.dot(dir) < 0.22 && !unblockable;
+        let paladin = self.role() == Role::Paladin;
+        // Iron Vow protects the forward half-plane. Getting surrounded
+        // still matters, and violet ground attacks still require a dodge.
+        let vow =
+            paladin && self.hero.power_time > 0. && !unblockable && self.hero.b.dir.dot(dir) < 0.;
+        let guard = self.hero.b.anim.act == Act::Guard
+            && self.hero.b.dir.dot(dir) < if paladin { 0. } else { -0.1 }
+            && !unblockable;
         if guard
             && self.hero.b.anim.elapsed < 0.195 + self.stats[PARRY] * 0.001
             && self.hero.guard_lock <= 0.
@@ -143,6 +168,9 @@ impl Sim {
             self.hero.counter = 1.55;
             self.hero.restore(&self.stats, 20.);
             self.focus(26.);
+            if paladin {
+                self.heal(4.);
+            }
             if self.perk(3) {
                 self.heal(4.);
             }
@@ -170,11 +198,20 @@ impl Sim {
             }
             return true;
         }
-        let mut dmg = base * scale(-self.stats[ARMOR]);
+        let mut dmg = base * scale(-self.stats[ARMOR]) * if vow { 0.45 } else { 1. };
         if guard {
-            let cost = base * 1.48 + 4.;
+            let cost = (base * 1.48 + 4.)
+                * if vow {
+                    0.
+                } else if paladin {
+                    0.7
+                } else {
+                    1.
+                };
             if self.hero.stamina >= cost {
-                self.hero.spend(cost);
+                if cost > 0. {
+                    self.hero.spend(cost);
+                }
                 self.hero.b.push += dir * 2.6;
                 self.hero.invul = 0.19;
                 self.fx(Fx::Block, origin, self.hero.b.p, dir, cost, 0., 0.);
@@ -235,39 +272,31 @@ impl Sim {
         }
         false
     }
-    fn target(&self, input: Input, r: f32) -> Option<usize> {
-        let p = self.hero.b.p;
-        if let Some(f) = self.foes.get(input.lock.wrapping_sub(1)) {
-            if f.alive() && (f.b.p - p).len() <= r + f.radius && !self.intercept(p, f.b.p, -0.05) {
-                return Some(input.lock - 1);
-            }
-        }
-        self.nearest(p, input.aim, r, LIMIT)
-    }
-    fn aim(&self, input: Input, r: f32) -> V {
-        if let Some(i) = self.target(input, r) {
-            return (self.foes[i].b.p - self.hero.b.p).norm();
-        }
-        if input.aim.sq() > 0.1 {
+    fn aim(&self, input: Input) -> V {
+        if input.aim.sq() > 0.001 {
             input.aim.norm()
         } else {
             self.hero.b.dir
         }
     }
-    fn mastery_aim(&self, input: Input, weapon: usize) -> V {
-        if weapon == 0 && input.lock == 0 && input.dir.sq() > 0.05 {
-            input.dir.norm()
-        } else {
-            self.aim(input, [6., 11.5, 9.][weapon])
+    fn begin(&mut self, mut input: Input) {
+        // A button pressed during hit stop keeps its own heading. Holding a
+        // light chain samples a fresh heading at the start of each swing.
+        if self.hero.buffered != 0 {
+            input.aim = self.hero.queued_aim;
+            input.camera = self.hero.queued_camera;
         }
-    }
-    fn begin(&mut self, input: Input) {
-        let active = input.buttons | self.hero.buffered;
+        let active = (input.buttons & !POWER) | self.hero.buffered;
         let b = self.hero.b;
-        let w = self.stats[0] as usize;
-        let rate = scale(self.stats[HASTE]);
-        let dt = 1. / rate;
-        let cost = 23. * scale(-self.stats[DODGE_DISCOUNT]);
+        let w = (self.stats[0] as usize).min(2);
+        let role = self.role();
+        let kit = role.handling(w);
+        let dt = 1. / self.attack_rate();
+        let cost = if self.shrouded() {
+            0.
+        } else {
+            23. * scale(-self.stats[DODGE_DISCOUNT])
+        };
         let dodge = active & DODGE != 0 && self.hero.roll_cd == 0.;
         let guard = active & GUARD != 0;
         let open = matches!(b.anim.act, Act::Idle | Act::Sprint | Act::Guard);
@@ -285,17 +314,17 @@ impl Sim {
         if dodge && self.hero.stamina >= cost {
             let d = if input.dir.sq() > 0.05 {
                 input.dir.norm()
-            } else if input.lock != 0 {
-                -b.dir
             } else {
-                input.aim.norm()
+                self.aim(input)
             };
             self.hero.b.dir = d;
             self.hero.wind = d;
             self.hero.b.play(Act::Dodge, 0.48, 0);
             self.hero.b.vel = V::ZERO;
             self.hero.invul = 0.34;
-            self.hero.spend(cost);
+            if cost > 0. {
+                self.hero.spend(cost);
+            }
             if self.perk(23) && self.hero.dodge_bank == 0. {
                 self.hero.roll_cd = 0.47;
                 self.hero.dodge_bank = 2.4;
@@ -304,13 +333,22 @@ impl Sim {
             }
             self.player_fx(Fx::Dodge, 0., 0.);
             if self.perk(10) {
-                let dir = self.aim(input, 15.);
+                let dir = self.aim(input);
                 self.shoot(Bolt::Needle, 0, b.p, dir, self.stats[DAMAGE] * 0.9, 15.);
             }
-        } else if guard && self.hero.stamina >= 2. && b.anim.act != Act::Parry {
+        } else if self.hero.buffered & POWER != 0 && self.hero.power_cd == 0. && open {
+            self.activate_power(self.aim(input));
+            // A low frame rate can deliver the power and follow-up together.
+            self.hero.buffered &= LIGHT | HEAVY | LEAP | SKILL;
+            self.hero.queue_time = self.hero.b.anim.duration + 2. * DT;
+            return;
+        } else if guard
+            && (self.hero.stamina >= 2. || (role == Role::Paladin && self.hero.power_time > 0.))
+            && b.anim.act != Act::Parry
+        {
             if b.anim.act != Act::Guard {
                 self.hero.b.play(Act::Guard, 0., 0);
-                self.hero.b.dir = self.aim(input, 7.);
+                self.hero.b.dir = self.aim(input);
             }
         } else if !open && b.anim.act != Act::Parry {
             return;
@@ -323,17 +361,16 @@ impl Sim {
             }
             self.call_ghost(input);
         } else if active & LEAP != 0 && self.hero.leap_cd <= 0. && self.hero.stamina >= 18. {
-            let target = self.target(input, 9.);
-            let d = self.aim(input, 9.);
-            let gap = target
-                .map(|i| (self.foes[i].b.p - b.p).len() - self.foes[i].radius - 0.75)
-                .unwrap_or(5.8)
-                .clamp(0., 7.9);
+            // Skyfall takes a straight 5.8 m camera-relative path. Collision
+            // shortens the leap without redirecting it to a nearby enemy.
+            let d = if input.camera.sq() > 0.001 {
+                input.camera.norm()
+            } else {
+                self.aim(input)
+            };
+            let gap = self.art_reach(b.p, d, 5.8, HERO_RADIUS);
             self.hero.leap_start = b.p;
-            self.hero.leap_end = self.confine(
-                self.maze.landing(b.p, b.p + d * gap, HERO_RADIUS),
-                HERO_RADIUS,
-            );
+            self.hero.leap_end = self.confine(b.p + d * gap, HERO_RADIUS);
             self.hero.b.dir = d;
             self.hero.b.vel = V::ZERO;
             self.hero.b.play(Act::Leap, 0.79, 0);
@@ -344,30 +381,30 @@ impl Sim {
         } else if active & DRINK != 0 && self.hero.flasks > 0 && b.hp < b.max {
             self.hero.b.play(Act::Drink, 0.73, 0);
         } else if active & SKILL != 0 && self.hero.skill_cd == 0. && self.hero.stamina >= 20. {
-            self.hero.b.dir = if self.perk(25) {
-                self.mastery_aim(input, w)
-            } else {
-                self.aim(input, 8.)
-            };
-            self.hero.b.play(Act::Heavy, [0.69, 0.54, 0.9][w] * dt, 2);
+            self.hero.b.dir = self.aim(input);
+            self.hero.b.play(Act::Heavy, kit.art * dt, 2);
             self.hero.b.vel = V::ZERO;
             self.hero.art = true;
             self.hero.riposte = false;
-            self.hero.skill_cd = [7.5, 6.5, 8.][w];
+            self.hero.skill_cd = if role == Role::Warrior {
+                [7.5, 6.5, 8.][w]
+            } else {
+                7.5
+            };
             self.hero.spend(20.);
             self.hero.invul = 0.35;
             self.player_fx(Fx::Skill, 2., w as f32);
         } else if active & HEAVY != 0 && self.hero.stamina >= 16. {
             self.hero.charge = 0.;
-            self.hero.b.dir = self.aim(input, 6.2);
-            self.hero.b.play(Act::Charge, [0.74, 0.59, 0.91][w] * dt, 0);
+            self.hero.b.dir = self.aim(input);
+            self.hero.b.play(Act::Charge, kit.draw * dt, 0);
             self.hero.art = false;
         } else if active & LIGHT != 0 {
             let c = self.hero.combo;
-            self.hero.b.dir = self.aim(input, 5.);
+            self.hero.b.dir = self.aim(input);
             self.hero.art = false;
             self.hero.riposte = self.hero.counter > 0.;
-            let duration = [0.413, 0.349, 0.565][w] * [1., 0.92, 1.27][c as usize] * dt;
+            let duration = kit.light * [1., 0.92, 1.27][c as usize] * dt;
             self.hero.b.play(Act::Light, duration, c);
             self.hero.b.vel = V::ZERO;
             self.hero.combo = (c + 1) % 3;
@@ -377,13 +414,14 @@ impl Sim {
                 self.hero.guard_lock = self.hero.guard_lock.max(0.18);
                 self.hero.b.play(Act::Idle, 0., 0);
             }
-            if self.hero.buffered & (SKILL | ECHO | DRINK | LEAP | DODGE | HEAVY) != 0 {
+            if self.hero.buffered & (SKILL | ECHO | DRINK | LEAP | DODGE | HEAVY | POWER) != 0 {
                 let reason = if self.hero.buffered & ECHO != 0 {
                     1.
                 } else if self.hero.buffered & DRINK != 0 {
                     2.
                 } else if self.hero.buffered & SKILL != 0 && self.hero.skill_cd > 0.
                     || self.hero.buffered & LEAP != 0 && self.hero.leap_cd > 0.
+                    || self.hero.buffered & POWER != 0 && self.hero.power_cd > 0.
                 {
                     3.
                 } else {
@@ -396,7 +434,7 @@ impl Sim {
     }
     pub fn update_player(&mut self, input: Input) {
         self.hero.cd();
-        let w = self.stats[0] as usize;
+        let w = (self.stats[0] as usize).min(2);
         let prev = self.hero.b.anim;
         if prev.done() && prev.act != Act::Charge {
             self.hero.b.play(Act::Idle, 0., 0);
@@ -405,7 +443,7 @@ impl Sim {
         self.begin(input);
         let a = self.hero.b.anim;
         let t = a.phase();
-        let speed = self.stats[SPEED];
+        let speed = self.stats[SPEED] * if self.shrouded() { 1.25 } else { 1. };
         let move_dir = input.dir;
         if self.hero.regen_delay <= 0.
             && !matches!(a.act, Act::Charge | Act::Dodge | Act::Leap | Act::Sprint)
@@ -428,17 +466,11 @@ impl Sim {
                 self.hero
                     .b
                     .accelerate(move_dir * (speed * if sprint { 1.55 } else { 1. }), 18.);
-                let face = if input.lock != 0 {
-                    self.aim(input, 30.)
-                } else if move_dir.sq() > 0.1 {
-                    move_dir
-                } else {
-                    self.hero.b.dir
-                };
+                let face = if sprint { move_dir } else { self.aim(input) };
                 self.hero.b.turn(face, 16.);
             }
             Act::Guard => {
-                self.hero.b.turn(self.aim(input, 7.), 17.);
+                self.hero.b.turn(self.aim(input), 17.);
                 self.hero.b.accelerate(move_dir * (speed * 0.58), 15.);
             }
             Act::Dodge => {
@@ -461,7 +493,8 @@ impl Sim {
                         push: 6.,
                         style: 2,
                         combo: 0,
-                        strict_cover: false,
+                        strict_cover: true,
+                        payload: Payload::Melee,
                     };
                     self.record(h);
                     if self.perk(5) {
@@ -471,10 +504,10 @@ impl Sim {
             }
             Act::Charge => {
                 self.hero.charge = t;
-                self.hero.b.turn(self.aim(input, 6.), 9.);
+                self.hero.b.dir = self.aim(input);
                 self.hero.b.accelerate(move_dir * (speed * 0.5), 16.);
                 if !input.pressed(HEAVY) || a.elapsed >= a.duration + 0.48 {
-                    let len = [0.62, 0.52, 0.8][w] / scale(self.stats[HASTE]);
+                    let len = self.role().handling(w).release / self.attack_rate();
                     self.hero
                         .b
                         .play(Act::Heavy, len, if t > 0.94 { 2 } else { 1 });
@@ -485,40 +518,30 @@ impl Sim {
             }
             Act::Light | Act::Heavy => {
                 let heavy = a.act == Act::Heavy;
-                // Alternate arts hold their ground during windup. Starstep
-                // commits to the chosen direction even if the key is released.
-                if self.hero.art && self.perk(25) && a.elapsed < a.duration * 0.4 {
-                    if w != 0 && t < 0.36 {
-                        let facing = self.mastery_aim(input, w);
-                        self.hero.b.turn(facing, 5.);
-                    }
-                    return;
-                }
-                if t < 0.36 {
-                    let art = self.hero.art;
-                    let max = if art { 8.0 } else { 5.4 };
-                    self.hero
-                        .b
-                        .turn(self.aim(input, max), if art { 5. } else { 11. });
+                let role = self.role();
+                let bow = role == Role::Archer;
+                let art = self.hero.art;
+                let fixed = art && (self.perk(25) || role != Role::Warrior);
+                // Root motion follows only the chosen line. The collision
+                // resolver handles any contact in front of the player.
+                if !fixed && t < 0.36 {
                     let range = if art {
-                        [2.2, 4.6, 1.7][w]
-                    } else if heavy {
-                        1.65
+                        [1.34, 3.45, 1.02][w]
                     } else {
-                        1.04
+                        role.handling(w).lunge * if heavy { 1.5 } else { 1. }
                     };
-                    let near = self
-                        .target(input, max)
-                        .map(|i| {
-                            let f = &self.foes[i];
-                            ((f.b.p - self.hero.b.p).len() - f.radius - 0.83).clamp(0., 1.)
-                        })
-                        .unwrap_or(1.);
-                    self.hero.b.p += self.hero.b.dir * (range * near * DT / (a.duration * 0.36));
+                    self.hero.b.p += self.hero.b.dir * (range * DT / (a.duration * 0.36));
                 }
-                self.hero
-                    .b
-                    .accelerate(move_dir * (speed * if heavy { 0.21 } else { 0.44 }), 12.);
+                let movement = if fixed {
+                    0.
+                } else if bow {
+                    0.74
+                } else if heavy {
+                    0.21
+                } else {
+                    0.44
+                };
+                self.hero.b.accelerate(move_dir * (speed * movement), 12.);
                 if a.crosses(0.4) {
                     self.weapon_hit(w, heavy, a.combo);
                 }
@@ -537,19 +560,24 @@ impl Sim {
         let b = self.hero.b;
         let charged = self.hero.charge;
         let art = self.hero.art;
+        let role = self.role();
+        let kit = role.handling(w);
         let mut h = Hit {
-            p: b.p,
+            p: self.confine(b.p, HERO_RADIUS),
             dir: b.dir,
-            range: [2.68, 3.46, 3.02][w],
-            arc: [1.26, 0.75, 1.41][w],
-            damage: self.stats[DAMAGE] * [1., 0.83, 1.47][w],
-            poise: [15., 11., 24.][w],
+            range: kit.reach,
+            arc: kit.arc,
+            damage: self.stats[DAMAGE] * kit.damage,
+            poise: kit.poise,
             push: 1.5,
             style: 0,
             combo: c,
-            strict_cover: false,
+            strict_cover: true,
+            payload: Payload::Melee,
         };
-        if art && self.perk(25) {
+        if art && role != Role::Warrior {
+            self.order_art(&mut h);
+        } else if art && self.perk(25) {
             self.mastery_art(w, &mut h);
         } else if art {
             h.style = 4;
@@ -581,6 +609,12 @@ impl Sim {
                 self.shoot(Bolt::Wave, 0, b.p, b.dir, self.stats[DAMAGE] * 1.25, 20.);
             }
         }
+        if !art {
+            self.specialize(&mut h, heavy);
+        }
+        if role == Role::Warrior && self.hero.power_time > 0. {
+            h.damage *= 1.25;
+        }
         if self.hero.riposte {
             self.hero.counter = 0.;
             h.damage *= 1.82;
@@ -600,7 +634,7 @@ impl Sim {
             h.arc,
             (h.style * 4 + h.combo) as f32,
         );
-        self.strike(h, false);
+        self.deliver(h, false);
         if self.history.len() == 6 {
             self.history.remove(0);
         }
@@ -608,19 +642,31 @@ impl Sim {
     }
     fn call_ghost(&mut self, input: Input) {
         let n = if self.perk(7) { 6 } else { 4 };
-        let dir = self.aim(input, 13.);
-        let pos = self.confine(self.hero.b.p + dir.side() * 1.36, 0.25);
+        let dir = self.aim(input);
+        let archer = self.role() == Role::Archer;
+        let offset = self.art_reach(
+            self.hero.b.p,
+            dir.side(),
+            if archer { 0.35 } else { 0.76 },
+            0.25,
+        );
+        let pos = self.confine(self.hero.b.p + dir.side() * offset, 0.25);
         let base = Hit {
             p: pos,
             dir,
-            range: 3.,
-            arc: 1.75,
+            range: if archer { 0. } else { 3. },
+            arc: if archer { 0. } else { 1.15 },
             damage: self.stats[DAMAGE] * 1.25,
             poise: 20.,
             push: 1.2,
             style: 0,
             combo: 0,
-            strict_cover: false,
+            strict_cover: true,
+            payload: if archer {
+                Payload::Arrow
+            } else {
+                Payload::Melee
+            },
         };
         let mut b = Body::new(pos, 1.);
         b.dir = dir;
@@ -658,19 +704,10 @@ impl Sim {
             let h = &mut g.hit;
             h.damage *= 0.86 * scale(self.stats[ECHO_BONUS]);
             h.push *= 0.35;
-            let target = self
-                .nearest(g.b.p, g.b.dir, 30., LIMIT)
-                .or_else(|| self.nearest(self.hero.b.p, V::ZERO, 30., LIMIT));
-            if let Some(i) = target {
-                let p = self.foes[i].b.p;
-                let dir = (p - g.b.p).norm();
-                g.b.dir = dir;
-                h.p = self.confine(p - dir * (1.45 + self.foes[i].radius), 0.22);
-                h.dir = (p - h.p).norm();
-            } else {
-                h.p = self.confine(self.hero.b.p + self.hero.b.dir.side() * 1.5, 0.22);
-                h.dir = self.hero.b.dir;
-            }
+            // Like a summoned sentry, the Echo repeats the last sequence
+            // along the exact line chosen at cast time. It never chases.
+            h.p = g.b.p;
+            h.dir = g.b.dir;
             g.b.play(
                 if h.style == 0 { Act::Light } else { Act::Heavy },
                 0.45,
@@ -678,26 +715,25 @@ impl Sim {
             );
         }
         let a = g.b.anim;
-        if a.act != Act::Echo {
-            let target = g.hit.p;
-            g.b.p += (target - g.b.p) * (DT * 20.);
-            g.b.dir = g.hit.dir;
-            if a.crosses(0.4) {
-                let mut h = g.hit;
-                h.p = g.b.p;
-                self.fx(
-                    Fx::Swing,
-                    99,
-                    h.p,
-                    h.dir,
-                    h.range,
-                    h.arc,
-                    (h.style * 4 + h.combo) as f32,
-                );
-                self.strike(h, true);
-                if self.perk(17) {
-                    self.shoot(Bolt::Wave, 0, h.p, h.dir, self.stats[DAMAGE] * 0.76, 16.);
-                }
+        if a.act != Act::Echo && a.crosses(0.4) {
+            let mut h = g.hit;
+            if h.payload == Payload::Crossing {
+                let length = self.art_reach(h.p, h.dir, (h.range - 1.) * 2., 0.25);
+                h.p += h.dir * (length * 0.5);
+                h.range = length * 0.5 + 1.;
+            }
+            self.fx(
+                Fx::Swing,
+                99,
+                h.p,
+                h.dir,
+                h.range,
+                h.arc,
+                (h.style * 4 + h.combo) as f32,
+            );
+            self.deliver(h, true);
+            if self.perk(17) {
+                self.shoot(Bolt::Wave, 0, h.p, h.dir, self.stats[DAMAGE] * 0.76, 16.);
             }
         }
         self.ghost = Some(g);

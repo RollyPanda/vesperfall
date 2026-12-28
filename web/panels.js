@@ -1,5 +1,7 @@
 import {icon,insignia,button,small,time,kbd,label,itemArt,art,num,esc,rule} from './glyphs.js'
 import * as A from './armory.js'
+import * as C from './classes.js'
+import {gallery,weaponArt} from './orders.js'
 import * as D from './descent.js'
 import {MOVES} from './echo.js'
 import {drawMap,mayDelve,inMaze} from './maze.js'
@@ -14,12 +16,13 @@ const select=(key,name,value,options)=>`<div class="setting"><b>${name}</b><div 
   button('choose:'+key+':'+k,t,'',value===k?'chosen':'')).join('')}</div></div>`
 function title(g){
   const {run:r,armory:a,book:b}=g.save
-  const spare=A.points(a)
+  const spare=A.points(a)+C.pointsReady(a),role=C.current(g.save)
   const choices=[['armory','Armory','shield'],['journal','Chronicle','book'],['practice','Training hall','crossed']]
   return `<div class="welcome">
     <div class="brand"><div class="sigil">${insignia()}</div>
     <h1>Vesperfall</h1><div class="subtitle">Echoes of the Crown</div></div>
     <nav class="start-list">
+      <button data-act="classes" class="current-role" style="--accent:${role.color}">${icon(role.icon,19)}<b>${role.name}</b><span>${r?'View classes':'Choose class'}</span>${icon('chevron',14)}</button>
       <button data-act="${r?'continue':'begin'}" class="start"><i>${icon(r?'portal':'blade',26)}</i><span>${r?'Continue':'Begin descent'}${r?`<small>Chamber ${fmt(r.depth)}  ·  ${D.BIOMES[D.biomeOf(r.depth)]}</small>`:''}</span>${icon('chevron',19)}</button>
       ${!r&&b.remnant?`<button data-act="mirror" class="menu-entry challenge">${icon('echo',21)}<span>Unquiet Echo</span></button>`:''}
       ${choices.map(([key,name,i])=>`<button data-act="${key}" class="menu-entry">${icon(i,21)}<span>${name}</span>${key==='armory'&&spare?`<b class="notify-dot" title="Unspent talent points">${spare}</b>`:''}</button>`).join('')}
@@ -29,7 +32,7 @@ function title(g){
     <div class="home-foot"><div class="row">
       ${small('options','settings','Options') + small('mute',g.save.settings.muted?'mute':'sound','Toggle sound') + small('help','help','How to play')}
       <span>${g.vault.warning?'Manual saves only':b.heirloom&&!r?'Inherited · '+D.relic(b.heirloom).name:b.rooms?'Level '+a.level+'   ·   '+b.rooms+' chambers cleared':'Local save'}</span></div>
-      <div class="row"><span class="home-ver">v1.0</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
+      <div class="row"><span class="home-ver">v1.1</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
 }
 function pause(g){
   const s=g.save
@@ -47,24 +50,27 @@ function settings(g,p){
   const tabs=[['general','Play','blade'],['picture','Graphics','star'],['sound','Audio','sound'],['data','Saves','save']]
   const tab=p.page||'general'
   const range=(key,name,min=0,max=1,step=.01,unit='%')=>`<label class="setting"><b>${name}</b><input type="range" min="${min}" max="${max}" step="${step}" value="${s[key]}" data-opt="${key}"><output>${num(s[key]*(unit==='%'?100:1))}${unit}</output></label>`
-  const toggle=(key,name)=>`<div class="setting"><b>${name}</b><button class="switch" role="switch" data-act="toggle:${key}" aria-checked="${s[key]}" aria-label="${name}"><i></i></button></div>`
+  const toggle=(key,name)=>`<div class="setting"><b>${name}</b><button class="switch" role="switch" data-act="toggle:${key}" aria-checked="${s[key]??(key==='guide')}" aria-label="${name}"><i></i></button></div>`
   const descriptions={
     story:'A gentler first descent with reduced enemy health and damage.',
-    normal:'Standard enemy health, attack power and rewards.',
-    nightmare:'Harder hits and sturdier opponents. Earn 30% more silver and experience.'
+    normal:'Enemies flank you and rooms can carry curses. Learn their tells, then strike.',
+    nightmare:'Faster encounters, more elites and less recovery. Earn 30% more silver and experience.',
+    abyss:'Relentless attacks and cursed chambers. Rest only at the smith or after bosses. Earn 60% more silver and experience.'
   }
   return part('Vesperfall','Options',`<div class="tabs">${tabs.map(([id,t,i])=>button('page:'+id,t,i,tab===id?'selected':'')).join('')}</div>
     <div class="options">
-    ${tab==='general'?`${select('mode','Difficulty',s.mode,[['story','Story'],['normal','Normal'],['nightmare','Nightmare']])}
+    ${tab==='general'?`${select('mode','Difficulty',s.mode,[['story','Story'],['normal','Normal'],['nightmare','Nightmare'],['abyss','Abyss']])}
     <p class="dim">${descriptions[s.mode]} ${g.save.run?'Applies to your next descent.':''}</p>
-    ${toggle('assist','Auto-turn toward nearby threats')+toggle('tips','Training hints')+toggle('invert','Invert vertical look')+range('sensitivity','Look speed',.25,2.5,.05,'×')}`:
+    ${toggle('guide','Aim guide')+toggle('tips','Training hints')+toggle('invert','Invert vertical look')+range('sensitivity','Look speed',.25,2.5,.05,'×')}`:
     tab==='picture'?`${select('quality','Detail',s.quality,[[0,'Performance'],[1,'Balanced'],[2,'High']])}
     <p class="dim">Balanced uses adaptive resolution. Performance reduces lighting effects. Scenery detail updates in the next room.</p>
+    ${toggle('software','Compatibility graphics')}
+    <p class="dim">${g.graphicsFailed?'WebGL is unavailable. Compatibility graphics are active.':'Use simpler 3D models and lighting. This mode starts automatically if WebGL fails.'}</p>
     ${range('fov','Field of view',50,80,1,'°')+range('shake','Camera shake')+toggle('numbers','Damage numbers')+toggle('motion','Ambient motion')}
     ${button('fullscreen','Toggle full screen','screen','compact')}`:
     tab==='sound'?`${toggle('muted','Mute all audio')+range('music','Music')+range('sound','Sound effects')}${button('test-audio','Play chime','sound','compact')}`:
     `<h3>Local checkpoint</h3>
-    <p>Progress saves at chamber entrances, after each victory and when you change equipment. Closing during combat restarts that chamber. Your gear and talents survive defeat.</p>
+    <p>Progress saves at chamber entrances, after each victory and when you change equipment. Closing during combat restarts that chamber. Export includes all five characters.</p>
     <p>Opening another copy, changing browsers or switching between a file and localhost may use a separate save. Export before moving or clearing browser data.</p>
     <div class="row">${button('export','Export save','download','primary')+button('import','Import save','upload')}</div>
     ${g.vault.warning?`<p class="danger">${esc(g.vault.warning)}</p>`:`<p class="pos">${g.vault.seq?'Saved locally  ·  Revision '+g.vault.seq:'Ready for your first descent'}</p>`}
@@ -76,27 +82,29 @@ function help(g,p){
   const keyList=arr=>`<div class="key-guide">${arr.map(([keys,t])=>`<div><div>${keys.split(' / ').map(kbd).join(' ')}</div><span>${t}</span></div>`).join('')}</div>`
   return part('Field manual','How to play',`<div class="tabs">${[['fight','Combat'],['move','Movement'],['build','Progression'],['pad','Gamepad']].map(([k,t])=>button('page:'+k,t,'',k===page?'selected':'')).join('')}</div><div class="manual">${
     page==='fight'?keyList([
-      ['LMB / J','Light strike. Hold for a three-hit combo. The last hit knocks enemies back.'],
+      ['LMB / J','Point at chest height. Click to strike or hold for a combo. Turn the camera with the arrows to aim without a mouse.'],
       ['RMB / K','Hold and release a heavy blow. More charge deals more posture damage.'],
-      ['Shift / L','Hold to guard. Raise your guard just before impact to parry. Follow up with a strike for a riposte.'],
+      ['Shift / L','Raise your guard just before impact to parry. Aim your guard to redirect arrows. Strike back to riposte.'],
       ['Space','Roll in your movement direction. Roll through violet attacks, which pierce guard.'],
-      ['E','Leap toward a target and slam down with an area attack.'],
-      ['R','Weapon art. Each weapon has two techniques. Unlock the second with 12 kills or try it free in the Training hall.'],
+      ['E','Leap 5.8 m straight along the camera and slam the ground. Hold Tab to preview the landing.'],
+      ['R','Weapon art. Earn the alternate with 12 kills. Warriors master each weapon separately.'],
+      ['G','Class power. Press G to activate it every 16 seconds. Read about your power on the Class tab.'],
       ['Q','Echo. Fill focus with hits and parries. Your double repeats your last four attacks.'],
       ['C','Drink a flask. A hit can interrupt you. Boss victories replenish flasks.']
     ]):page==='move'?keyList([
       ['W A S D','Move relative to the camera. Hold X to sprint.'],
-      ['← / →','Turn the camera. Drag while striking or use V for mouse look. Scroll to zoom.'],
-      ['Tab / MMB','Lock onto a target. Shift + Tab cycles targets. Z faces the way your knight is looking.'],
+      ['← / →','Turn the camera, independently from the cursor. You can also hold the middle mouse button and drag. Scroll to zoom.'],
+      ['V / Z','V toggles mouse look for camera aim. Z turns the camera to face the way your hero is looking.'],
       ['F','Use a shrine, open loot or travel. Once gates open you can press 1 or 2 to travel directly.'],
       ['I / T','Equipment and talent trees. Change gear before a fight or after clearing a room.'],
       ['M','Open the map. After chambers 2, 5, 8 and 11, look for the optional Hollow Ways.'],
       ['Esc / P','Pause. H opens this manual.']
     ]):page==='build'?`<h3>Break the crown</h3><p>Choose a route through twelve chambers. Each fourth chamber holds a sovereign. After the final victory, retire or descend into harder cycles.</p>
+    <h3>Choose your class</h3><p>Switch at the title between descents. Each character keeps separate levels, silver, equipment and talents. The Chronicle and unlocked dyes are shared.</p>
     <h3>Equipment lasts</h3><p>Forge a slot with silver. Its rank and rune carry over when you equip something new. Lock gear to keep it safe from salvage. Duplicates strengthen rune types.</p>
     <h3>Experiment between fights</h3><p>Earn talent points by leveling. Each path offers a keystone. Reset a tree for free. Weapon kills build mastery and permanent bonuses.</p>
     <h3>Relics last one descent</h3><p>Each reward lets you choose a relic. Synergies stack until you fall. At the next descent your gear, silver, talents, discoveries and dyes remain.</p>`:
-    keyList([['LS / RS','Move and look. Click the left stick to sprint. Click the right stick to lock on.'],['X / RT','Light and charged heavy strikes.'],['LB / B','Guard and dodge.'],['RB / LT','Leap and weapon art.'],['Y / ↑','Echo and flask.'],['A / Start','Interact and pause. Use the mouse or keyboard in menus.']])}
+    keyList([['LS / RS','Move and look. Click the left stick to sprint. Click the right stick for your class power.'],['X / RT','Light and charged heavy strikes.'],['LB / B','Guard and dodge.'],['RB / LT','Leap and weapon art.'],['Y / ↑','Echo and flask.'],['A / Start','Interact and pause. Use the mouse or keyboard in menus.']])}
     </div>`,'medium')
 }
 function custom(g,p){
@@ -151,10 +159,10 @@ function atlas(g){
     const name=depth===r.depth?r.type:r.route[depth-1]
     return `<div class="waypoint ${here?'here':''} ${done?'done':''}" title="${name?D.ROUTES[name].name:'Chamber '+depth}"><i>${icon(D.bossOf(depth)?'crown':name?D.ROUTES[name].icon:'star',20)}</i><small>${fmt(depth)}</small></div>`
   }).join('')}</div><h3>${open?'Choose your next chamber':'Beyond this chamber'}</h3>
-  <div class="routes">${gates.map(({type},i)=>{
+  <div class="routes">${gates.map(({type,curse},i)=>{
     const route=D.ROUTES[type]
     return `<button data-act="gate:${i}" class="route" style="--path:${route.color}" ${open?'':'disabled'}>${icon(route.icon,28)}
-      <span><b>${D.routeName(type,r.depth+1)}</b><small>${route.desc}</small></span>${kbd(i+1)}</button>`
+      <span><b>${D.routeName(type,r.depth+1)}</b><small>${route.desc}</small>${curse?`<small class="curse">${curse.name} · +15% base rewards</small><small>${curse.text}</small>`:""}</span>${kbd(i+1)}</button>`
   }).join('')}</div>
   ${mayDelve(r)?`<button data-act="delve" class="side-route">${icon('eclipse',32)}<span><b>The Hollow Ways · Optional</b><small>Explore a maze and recover three seals. Risk your descent for Exalted gear, two runes and a relic.</small></span>${icon('forward',22)}</button>`:''}
   <h4>Bound relics · ${r.relics.length}</h4><div class="bound">${r.relics.map(id=>{
@@ -187,12 +195,20 @@ function ending(g,win){
 function mirror(g){
   const f=g.save.book.remnant
   const actions=f.moves.length?f.moves:[6,0,1,3]
+  const role=C.ROLES[f.role??0]
+  const tell=[
+    'Bait the charge, then punish the recovery.',
+    'Leave the siphon circle before it closes.',
+    'Close the gap between volleys. Parry single arrows.',
+    'Expect sudden lunges and fast counters.',
+    'Sidestep the rush and roll through wide sweeps.'
+  ][f.role??0]
   return part('The Mirror Court · Chamber '+fmt(f.depth),'Unquiet Echo',`
     <div class="reflection"><div class="shade-sigil">${icon('echo',60)}</div>
-      <div><h3>${A.WEAPONS[f.weapon]}  ·  ${g.save.settings.mode}</h3>
-      <p>Your fallen self wields your old weapon. Each move below becomes an attack. At half health, the Echo turns your sequence against you in reverse.</p></div></div>
+      <div><h3>${role.name} · ${role.weapons[f.weapon]}  ·  ${g.save.settings.mode}</h3>
+      <p>Each move becomes an attack. At half health, the Echo reverses the sequence. ${tell}</p></div></div>
     <h4>${f.moves.length?'Last moves':'The silent opening'}</h4>
-    <div class="memory-line">${actions.map((n,i)=>`<div><span>${i+1}</span>${icon(['blade','crossed','leap','flame','shield','echo','dodge'][n],26)}<b>${MOVES[n]}</b></div>`).join('')}</div>
+    <div class="memory-line">${actions.map((n,i)=>`<div><span>${i+1}</span>${icon(['blade','crossed','leap','flame','shield','echo','dodge',role.icon][n],26)}<b>${MOVES[n]}</b></div>`).join('')}</div>
     <p>You enter at full health with one flask. Retry freely. A new fall replaces this Echo.</p>
     <p class="gold">Victory earns silver, a rune${g.save.book.kills.revenant?'':' and the Night Orchid cloak dye'}.${f.relics.length?' Take one lost relic into your next standard descent.':''}</p>
     <div class="row center wrap">${g.dueling?button('back','Return to duel','blade','primary'):
@@ -217,12 +233,13 @@ function aftermath(g,p){
 function practice(g,p){
   const ascended=p.ascended??g.hall?.ascended??false
   const tier=(id,name,on)=>button('tier:'+id,name,'',on?'chosen':'')
-  const m=g.stage?.meter
+  const m=g.stage?.meter,role=p.role??C.roleOf(g.kit)
   const report=m?tally([['Damage',m.total],['Best hit',m.peak],['Best 5s DPS',m.best.toFixed(1)],['Hits',m.hits],['Parries',g.tally.parries]]):''
   const desc=ascended?'Level 18 with every rune at full power and all five forge slots at +12. Spend points in Talents to try a build.':
-    'Practice with a copy of your gear. Press I to try all six weapon arts. Changes here stay in the hall.'
+    'Practice with a copy of your gear. Press I to try every art for your class. Changes here stay in the hall.'
   const opponents=['dummy','guard','archer','duelist','maul','seer','hound','abbot','widow','regent']
   return part('Hall of Measures','Training hall',`${report}
+    <div class="training-select">${C.ROLES.map((c,i)=>button('training-role:'+i,c.name,c.icon,'compact '+(role===i?'selected':''))).join('')}</div>
     <div class="setting"><b>Practice build</b><div class="selects">${tier('own','My gear',!ascended)}${tier('max','Ascended',ascended)}</div></div>
     <p>${desc}</p><h4>Choose a sparring partner</h4>
     <div class="opponents">${opponents.map(k=>button('spar:'+k,D.ENEMIES[k][0].split(',')[0],D.BOSSES.includes(k)?'crown':'blade','compact')).join('')}</div>
@@ -233,10 +250,11 @@ export function panels(g,screen,p){
     case 'mirror':return mirror(g)
     case 'aftermath':return aftermath(g,p)
     case 'title':return title(g)
+    case 'classes':return gallery(g,p)
     case 'play':return ''
     case 'pause':return pause(g)
     case 'practice':return practice(g,p)
-    case 'armory':return part(g.training?(g.hall.ascended?'Ascended practice':'Training hall')+'  ·  Temporary build':'Permanent progression','Armory',arsenal(g,p),'armory-panel')
+    case 'armory':return part(g.training?(g.hall.ascended?'Ascended practice':'Training hall')+'  ·  Temporary build':'Permanent progression',C.current(g.kit).name+' · Armory',arsenal(g,p),'armory-panel')
     case 'options':return settings(g,p)
     case 'help':return help(g,p)
     case 'custom':return custom(g,p)
