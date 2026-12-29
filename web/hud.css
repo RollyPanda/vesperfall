@@ -130,3 +130,8 @@
 .reticle svg{display:block;width:100%;height:100%}
 #hud .reticle.charged{color:#ffb25a;filter:drop-shadow(0 0 4px #ff963c) drop-shadow(0 1px 1px #000)}
 @media(max-width:830px){#hud .hotlinks{display:none}}
+
+.crest svg.xp-ring{position:absolute;width:112%;height:112%;margin:0;transform:rotate(-90deg);fill:none;stroke:var(--ice);stroke-width:2.6;stroke-linecap:butt;filter:drop-shadow(0 0 3px #86e1ff78)}
+.motion .xp-ring circle{transition:stroke-dasharray .6s var(--ease)}
+.hotlinks .hero-shortcut{position:absolute;right:0;bottom:2.16em;white-space:nowrap}
+.hotlinks #available{color:var(--ice)}

@@ -11,7 +11,7 @@
 .loadout,.kit-list{display:flex;flex-direction:column;gap:.56rem}
 .kit-list .row,.loadout h4{min-height:1.45rem}
 .kit-scroll{display:flex;flex-direction:column;gap:.48rem;max-height:47vh;overflow:auto}
-.slot,.inventory-item,.rune,.dyes button{
+.slot,.inventory-item,.rune{
  text-align:left;justify-content:flex-start;gap:.82rem;
  padding:.62rem .72rem;background:linear-gradient(100deg,#2c405350,#0c1722);border-radius:3px;
  border:1px solid #8293a333;min-height:clamp(60px,8.9vh,86px);flex-shrink:0
@@ -24,7 +24,7 @@
 .slot>b,.inventory-item>.glyph,.rune>em{color:var(--gold);font-size:.88rem}
 .inventory-item small,.rune small{display:block;font-size:.8rem;font-weight:400;margin-top:.13rem}
 .inventory-item small span{filter:saturate(.56);opacity:.87}
-.arsenal-grid .selected,.arsenal-grid :is(.inventory-item,.slot,.rune):enabled:hover,.dyes button.selected,.dyes button:enabled:hover{
+.arsenal-grid .selected,.arsenal-grid :is(.inventory-item,.slot,.rune):enabled:hover{
  border-color:#daba7d;background:linear-gradient(105deg,#6447248c,#24252b);box-shadow:inset 0 0 20px #fed4840c
 }
 .kit-list .btn{margin-top:auto}
@@ -84,24 +84,16 @@ p.read-only{color:#ffcc88;font-size:.92rem}
 .character-grid{grid-template-columns:1.14fr 1fr}
 .character-grid h4{margin-bottom:.43rem}
 .character-grid .dim{margin-bottom:.7rem}
-.sheet{display:grid;grid-template-columns:1fr 1fr;gap:0 1.5rem}
-.sheet>div{display:flex;justify-content:space-between;gap:.4rem;align-items:center;min-height:2.6rem;font-size:.88rem;border-bottom:1px solid #8a9eaf21}
-.sheet span:first-letter{text-transform:uppercase}
-.sheet b{color:var(--ice);font-weight:600}
 .mastery{display:flex;gap:.8rem;align-items:center;margin:.8rem 0}
 .mastery .art{width:3rem}
 .mastery>div{flex:1}
 .mastery+h4{margin-top:1.5rem}
 .meter{height:.36rem;background:#324252;margin-top:.5rem}
 .meter>i{display:block;height:100%;background:var(--gold)}
-.dyes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.57rem;margin:.76rem 0}
-.dyes button{flex-wrap:wrap;min-height:2.6rem;padding:.55rem;gap:.46rem;font-size:.88rem}
-.dyes button i{width:.93rem;height:.93rem;background:var(--swatch);border:1px solid #fff6;transform:rotate(45deg);margin:0 .3rem}
 @media(max-width:1060px){
  .arsenal-grid:not(.rune-layout){grid-template-columns:1fr 1.06fr 1.65fr}
  .inventory-item,.slot{gap:.5rem;padding:.42rem}
  .inventory-item strong,.slot strong{font-size:.88rem}
- .dyes{grid-template-columns:repeat(2,minmax(0,1fr))}
  .equip-header .tabs{flex:auto}
 }
 @media(max-width:850px){
@@ -115,7 +107,6 @@ p.read-only{color:#ffcc88;font-size:.92rem}
 @media(max-width:550px){
  .grove{grid-template-columns:1fr}.arsenal-grid:not(.rune-layout),.rune-layout{display:block}
  .kit-list,.arsenal-grid .detail{margin:1rem 0}
- .sheet{grid-template-columns:1fr}
 }
 
 .art-intro{display:flex;justify-content:space-between;align-items:baseline;gap:1.4rem;margin:1.5rem 0 1rem}

@@ -3,6 +3,7 @@ import {Workshop,paint,tint,TAU,add} from './actor-mesh.js'
 import {arsenal} from './actor-weapons.js'
 import {kite,lance,warhammer,knife,recurve} from './actor-order-weapons.js'
 import {livery,greatHelm,headgear,insignia,shoulderCrest,aureole,huntingQuiver} from './actor-regalia.js'
+import {finish,outfitPaint,coronet,pauldronTrim,greave,charm} from './actor-wardrobe.js'
 
 const {PI,sin,cos,abs,max,min}=Math
 const BOTH=[-1,1]
@@ -249,6 +250,7 @@ function shoulder(w,p,kind,tier,s){
     w.gem(m,[.058*s,.015,.179*k*f],.046*k,.061*k,.021*k)
     w.gem(flourish?p.hot:p.edge,[.058*s,.017,.192*k*f],.022*k,.041*k,.017*k)
   }
+  if(p.hero)pauldronTrim(w,p,s,k)
   if(p.hero&&p.role>0){
     shoulderCrest(w,p,s)
   }else if(p.king){
@@ -671,8 +673,10 @@ function targe(w,p){
 
 export function tailor(options){
   const {kind,tier,weapon,role=0}=options
-  const p=dyes(options),w=new Workshop()
-  if(p.hero)livery(p,role)
+  const base=dyes(options),w=new Workshop()
+  if(base.hero)livery(base,role)
+  const dressing=slot=>outfitPaint(base,finish(options.gear?.[slot],slot,role))
+  const p=dressing('chest'),head=dressing('helm'),feet=dressing('boots'),armament=dressing('weapon')
   const slim=p.light||p.robe||kind==='duelist'||kind==='archer'
   const broad=p.role===1||kind==='maul'||p.king||p.priest
   const sh=broad?.298:slim?.247:.271
@@ -680,6 +684,7 @@ export function tailor(options){
   Object.assign(w.data,{sh,spaulder,floating:p.robe})
   const hips=w.joint(null,'hips',[0,.975,0])
   belt(w,p)
+  if(p.hero)charm(w,dressing('charm'))
   if(p.hero&&!p.light||p.priest||p.king||kind==='maul')tabard(w,p,hips,kind)
   if(p.hero){
     w.joint(hips,'bottle',[.226,-.022,.086])
@@ -698,18 +703,20 @@ export function tailor(options){
   if(p.role===0||kind==='duelist')streamers(w,p,spine)
   if(p.boss||p.elite||p.robe)halo(w,p,spine,kind)
   w.joint(spine,'head',[0,.57,0])
-  helm(w,p,kind,tier)
-  if(p.hero&&role!==1)headgear(w,p,tier)
-  mask(w,p,kind)
+  helm(w,head,kind,tier)
+  if(p.hero)coronet(w,head)
+  if(p.hero&&role!==1)headgear(w,head,tier)
+  mask(w,head,kind)
   for(const s of BOTH){
     if(p.witch)widowWings(w,p,spine,s)
     if(!p.robe){
       w.joint(hips,'thigh'+s,[.114*s,0,0])
       thigh(w,p,s,slim)
       w.joint(w.current,'shin'+s,[0,-.455,0])
-      shin(w,p,s,slim)
+      shin(w,feet,s,slim)
+      if(p.hero)greave(w,feet,s)
       w.joint(w.current,'foot'+s,[0,-.425,0])
-      boot(w,p)
+      boot(w,feet)
     }
     w.joint(spine,'plate'+s,[s*sh,spaulder,0])
     shoulder(w,p,kind,tier,s)
@@ -722,18 +729,18 @@ export function tailor(options){
     const equipped=s===-1||kind==='duelist'
     fist(w,p,s,p.robe&&!equipped)
     if(p.role===2){
-      if(s===1)Object.assign(w.data,recurve(w,p,weapon,tier))
+      if(s===1)Object.assign(w.data,recurve(w,armament,weapon,tier))
     }else if(p.role===3){
-      const spec=knife(w,p,weapon,tier,s)
+      const spec=knife(w,armament,weapon,tier,s)
       if(s===-1)Object.assign(w.data,spec,{weaponBone:'hand-1'})
       else w.data.offhand=spec
     }else if(p.role===1){
-      if(s===-1)Object.assign(w.data,warhammer(w,p,weapon,tier),{weaponBone:'hand-1'})
+      if(s===-1)Object.assign(w.data,warhammer(w,armament,weapon,tier),{weaponBone:'hand-1'})
       else kite(w,p,tier)
     }else if(p.role===4){
-      if(s===-1)Object.assign(w.data,lance(w,p,weapon,tier),{weaponBone:'hand-1'})
+      if(s===-1)Object.assign(w.data,lance(w,armament,weapon,tier),{weaponBone:'hand-1'})
     }else if(equipped){
-      const spec=arsenal(w,p,kind,weapon,tier,s)
+      const spec=arsenal(w,armament,kind,weapon,tier,s)
       if(s===-1)Object.assign(w.data,spec,{weaponBone:'hand-1'})
     }else if(p.robe){
       w.gem(p.hot,[0,.21,0],.109,.154,.096)

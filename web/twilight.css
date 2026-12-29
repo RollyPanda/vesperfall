@@ -1,0 +1,4 @@
+/* The painted cover stays fixed. Its vignette sits over all light and mist. */
+#scenery::before{z-index:1}
+#scenery .twilight{position:absolute;top:0;right:0;height:100%;pointer-events:none;display:block}
+@media(prefers-reduced-motion:reduce){#scenery .twilight{display:none}}

@@ -1,4 +1,4 @@
-VESPERFALL   /   ECHOES OF THE CROWN                          1.1
+VESPERFALL   /   ECHOES OF THE CROWN                          1.2
 
 Play on Mac
 
@@ -31,7 +31,7 @@ enable graphics acceleration in Chrome, relaunch and check again.
 First descent
 
 Click Choose class or press B at the title. Each of the five classes has
-its own equipment, level, silver, talents and mastery. You can try any
+its own equipment, level, skill points, silver, talents and mastery. You can try any
 class in the Training hall without committing to a run. Start with the
 Warrior or take the Archer for a ranged build. Begin descent starts a run.
 The chamber waits until you move or act. H opens the field manual.
@@ -48,8 +48,23 @@ Space         Roll through danger. Violet attacks pierce your guard.
 Tab / E       Hold Tab to preview. E leaps along the camera heading.
 G / R / Q     Class power, weapon art, summon Echo at full focus.
 C / F         Drink a flask or interact with loot, shrines and gates.
+U             Character, skills, gear preview and combat stats.
 I / T / M     Armory, talents, map. Try the side path after chamber 2.
 Esc or P      Pause. You can change classes between descents.
+
+Build your character
+
+Press U. Drag the hero to turn, or focus the figure and use left and right.
+Home resets the angle. Try on equipment from a slot on the left. Compare
+the changes, then choose Equip to keep the item or Esc to cancel.
+
+Every level gives two skill points and a separate talent point, starting
+at level 1. Existing heroes get points for all levels earned. Use + and -
+to train or refund a rank between fights. The cap is level 18 and each
+attribute has ten ranks. Losing an uncleared chamber earns 12 XP per
+enemy you defeated in that fight, up to 60. Use Training hall to test a
+temporary level 18 build. Turn off Ambient motion under Options > Graphics
+if you prefer still menus.
 
 Spend the first talent point in the Armory. Class talents open at levels
 2, 4 and 6. Two or three matching armor pieces grant bonuses. Check Arts

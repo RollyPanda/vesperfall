@@ -30,7 +30,7 @@ const strokes={
   flask:'M9 3h6v6c10 8 4 12-3 12S-1 17 9 9zM6 14q4-2 6 0t6 0M8 3h8',
   anvil:'M2 6h20l-5 6h-3v3l4 4H6l4-4v-3C6 12 3 10 2 6zM3 9h16',
   focus:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 9l3 3-3 3-3-3z',
-  plus:'M5 12h14M12 5v14',close:'M5 5l14 14M5 19L19 5',back:'M10 5l-7 7 7 7M3 12h18',
+  minus:'M5 12h14',plus:'M5 12h14M12 5v14',close:'M5 5l14 14M5 19L19 5',back:'M10 5l-7 7 7 7M3 12h18',
   forward:'M14 5l7 7-7 7M21 12H3',check:'M4 13l5 5L20 6',chevron:'M9 4l8 8-8 8',
   lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
   unlock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0m-4 7v3',

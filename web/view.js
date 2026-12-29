@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createActor} from './actors.js'
+import {gearKey} from './actor-wardrobe.js'
 import {buildMaze} from './world-maze.js'
 import {segment} from './maze.js'
 import {buildWorld} from './world.js'
@@ -71,7 +72,7 @@ export class GameView{
     this.actors.delete(id);this.fx.release(id)
   }
   outfit(look){
-    if(this.look.role===look.role&&this.look.weapon===look.weapon&&this.look.dye===look.dye&&this.look.tier===look.tier)return
+    if(this.look.role===look.role&&this.look.weapon===look.weapon&&this.look.dye===look.dye&&this.look.tier===look.tier&&gearKey(this.look.gear)===gearKey(look.gear))return
     this.look=look;this.drop(0);this.drop(99)
   }
   mesh(b,dt,t){
@@ -83,7 +84,7 @@ export class GameView{
       const rival=b.kind==='revenant'
       const {weapon,tier,dye,role=0}=rival?this.room.remnant:this.look
       a=createActor({kind:hero||rival?'hero':b.kind==='dummy'?'guard':b.kind,elite:!!b.elite,biome:this.room.biome,
-        weapon,role,tier,dye:rival?0x7111a3:DYES[dye][1],ghost:id===99})
+        weapon,role,tier,gear:hero?this.look.gear:undefined,dye:rival?0x7111a3:DYES[dye][1],ghost:id===99})
       if(rival){
         a.mesh.material.color.set(0xc289ff)
         a.mesh.material.emissive.set(0x671a87)

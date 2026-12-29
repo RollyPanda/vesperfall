@@ -39,6 +39,22 @@ try{
     g.view.yaw=-.153
   })
   await mode(false)
+  const geometry=()=>page.evaluate(()=>window.__game.view.actors.get(0)?.mesh.geometry.uuid)
+  const initial=await geometry()
+  assert.ok(initial)
+  await page.keyboard.press('u')
+  await pick('invest:vitality')
+  assert.equal(await geometry(),initial,'ranks only update combat stats')
+  await pick('fit:weapon');await pick('try:3')
+  assert.equal(await geometry(),initial,'fitting uses an isolated hero')
+  await pick('wear:3')
+  await page.keyboard.press('u');await step(1)
+  const rearmed=await geometry()
+  assert.ok(rearmed&&rearmed!==initial,'gear refreshes the dungeon rig')
+  assert.deepEqual(await page.evaluate(()=>{
+    const g=window.__game
+    return [g.stats.weapon,g.view.look.gear.weapon.key,g.data.hero.max,g.view.actors.get(0).role]
+  }),[2,'s2',107,4])
   await page.keyboard.down('w')
   await page.keyboard.press('g')
   await step(45)
@@ -84,6 +100,20 @@ try{
   assert.equal(recovered.run,before.run)
   assert.equal(recovered.role,before.role)
   await shot('recovered')
+  // During play the cover has display:none and its canvas sleeps. It must
+  // measure the new aspect ratio after the title is visible again.
+  await page.setViewportSize({width:1280,height:750})
+  await page.keyboard.press('Escape')
+  await pick('title')
+  const twilight=page.locator('.twilight')
+  await twilight.waitFor()
+  assert.equal(await twilight.evaluate(c=>c.height),750)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await twilight.waitFor({state:'hidden'})
+  await page.waitForFunction(()=>!document.body.classList.contains('motion'))
+  await pick('character')
+  assert.equal(await page.locator('[data-portrait]').getAttribute('data-portrait'),'canvas')
+  assert.equal(await page.locator('.astrolabe').evaluate(n=>getComputedStyle(n).animationName),'none')
   assert.deepEqual(errors,[])
   console.log('PASS preserving the active encounter across manual renderer changes and simulated WebGL loss')
 }finally{

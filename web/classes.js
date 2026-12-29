@@ -314,6 +314,21 @@ export function wornSets(save,preview=null){
   }
   return counts
 }
+// Gear has first claim on the shared equipment cap in the sheet's source
+// breakdown. Any remainder includes talents, class modifiers and run bonuses.
+export function gearBonuses(save,preview=null){
+  const totals={}
+  const add=part=>{
+    for(const [key,n] of Object.entries(part)){
+      totals[key]=Math.min(A.STAT_CAPS[key]-A.BASE[key],Math.round(((totals[key]||0)+n)*100)/100)
+    }
+  }
+  for(const slot of A.SLOTS)add(A.slotStats(save.armory,slot,preview))
+  for(const [set,count] of wornSets(save,preview)){
+    for(let i=0;i<count-1;i++)add(set.bonuses[i])
+  }
+  return totals
+}
 export function modifyStats(save,s,preview=null){
   const role=current(save)
   s.role=roleOf(save)
@@ -329,8 +344,23 @@ export function modifyStats(save,s,preview=null){
     for(let i=0;i<count-1;i++)boost(set.bonuses[i],true)
   }
   boost(role.stats)
+  // Ranks apply after the equipment ceilings. They still affect a fully forged kit.
+  if(save.armory.skills)boost(A.skillBonuses(save.armory))
   for(const [i,n] of (save.armory.path||[]).entries())if(n)boost(role.talents[i][n-1].stats)
   return s
+}
+// The same immutable description feeds the full renderer, compatibility
+// renderer and fitting room. Trying on an item never mutates the inventory.
+export function appearance(save,preview=null){
+  const a=save.armory,gear={}
+  for(const slot of A.SLOTS){
+    const item=preview?.slot===slot?preview:A.equipped(a,slot)
+    const {rank,rune}=a.slots[slot]
+    gear[slot]={key:item.key,rarity:item.rarity,rank,rune}
+  }
+  const weapon=preview?.slot==='weapon'?preview:A.equipped(a,'weapon')
+  return {role:roleOf(save),weapon:weapon.weapon,dye:save.settings.dye,
+    tier:Math.min(5,weapon.rarity+Math.floor(a.slots.weapon.rank/3)),gear}
 }
 // Class text is a view of the canonical item, never persisted to a save.
 export function gear(save,it){

@@ -3,6 +3,7 @@ import {cast} from './actor-mesh.js'
 import {heightMap,tailor} from './actor-outfit.js'
 import {humanMotion} from './actor-motion.js'
 import {kennel,beastMotion} from './actor-beast.js'
+import {gearKey} from './actor-wardrobe.js'
 
 // Template geometry is immutable. Active copies own their material and skeleton,
 // allowing independently timed hits, attacks and spectral echoes.
@@ -21,8 +22,9 @@ export function createActor(opts={}){
   if(!Object.hasOwn(heightMap,kind))throw new Error('Unknown Vesperfall character '+kind)
   const hero=kind==='hero',beast=kind==='hound'
   const role=hero&&Number.isInteger(opts.role)&&opts.role>=0&&opts.role<=4?opts.role:0
-  const options={kind,biome,elite,weapon,tier:hero?tier:0,dye,ghost,role}
-  const key=hero?[kind,role,weapon,tier,dye==null?'default':new T.Color(dye).getHexString()].join('/'):
+  const gear=hero?opts.gear:null
+  const options={kind,biome,elite,weapon,tier:hero?tier:0,dye,ghost,role,gear}
+  const key=hero?[kind,role,weapon,tier,dye==null?'default':new T.Color(dye).getHexString(),gearKey(gear)].join('/'):
     [kind,biome,elite].join('/')
   let template=templates.get(key)
   if(!template){

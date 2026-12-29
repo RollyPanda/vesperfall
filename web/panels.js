@@ -6,6 +6,7 @@ import * as D from './descent.js'
 import {MOVES} from './echo.js'
 import {drawMap,mayDelve,inMaze} from './maze.js'
 import {arsenal,itemSummary} from './arsenal.js'
+import {armoryHeader,xpMeter} from './character.js'
 
 const fmt=n=>String(n).padStart(2,'0')
 const tally=(list)=>`<div class="figures">${list.map(([key,n])=>`<div>${label(key)}<strong>${n}</strong></div>`).join('')}</div>`
@@ -17,27 +18,28 @@ const select=(key,name,value,options)=>`<div class="setting"><b>${name}</b><div 
 function title(g){
   const {run:r,armory:a,book:b}=g.save
   const spare=A.points(a)+C.pointsReady(a),role=C.current(g.save)
-  const choices=[['armory','Armory','shield'],['journal','Chronicle','book'],['practice','Training hall','crossed']]
+  const choices=[['character','Character','helm',A.skillPoints(a),'skill points'],['armory','Armory','shield',spare,'talent and class choices'],['journal','Chronicle','book'],['practice','Training hall','crossed']]
   return `<div class="welcome">
-    <div class="brand"><div class="sigil">${insignia()}</div>
+    <div class="brand"><div class="sigil"><i></i>${insignia()}</div>
     <h1>Vesperfall</h1><div class="subtitle">Echoes of the Crown</div></div>
     <nav class="start-list">
-      <button data-act="classes" class="current-role" style="--accent:${role.color}">${icon(role.icon,19)}<b>${role.name}</b><span>${r?'View classes':'Choose class'}</span>${icon('chevron',14)}</button>
-      <button data-act="${r?'continue':'begin'}" class="start"><i>${icon(r?'portal':'blade',26)}</i><span>${r?'Continue':'Begin descent'}${r?`<small>Chamber ${fmt(r.depth)}  ·  ${D.BIOMES[D.biomeOf(r.depth)]}</small>`:''}</span>${icon('chevron',19)}</button>
+      <button data-act="classes" class="current-role" style="--accent:${role.color}">${icon(role.icon,19)}<b>${role.name}</b><em>Lv. ${a.level}</em><span>${r?'View classes':'Choose class'}</span>${icon('chevron',14)}</button>
+      <button data-act="${r?'continue':'begin'}" class="start"><em aria-hidden="true"></em><i>${icon(r?'portal':'blade',26)}</i><span>${r?'Continue':'Begin descent'}${r?`<small>Chamber ${fmt(r.depth)}  ·  ${D.BIOMES[D.biomeOf(r.depth)]}</small>`:''}</span>${icon('chevron',19)}</button>
       ${!r&&b.remnant?`<button data-act="mirror" class="menu-entry challenge">${icon('echo',21)}<span>Unquiet Echo</span></button>`:''}
-      ${choices.map(([key,name,i])=>`<button data-act="${key}" class="menu-entry">${icon(i,21)}<span>${name}</span>${key==='armory'&&spare?`<b class="notify-dot" title="Unspent talent points">${spare}</b>`:''}</button>`).join('')}
+      ${choices.map(([key,name,i,count,kind])=>`<button data-act="${key}" class="menu-entry">${icon(i,21)}<span>${name}</span>${count?`<b class="notify-dot" title="Available ${kind}">${count}</b>`:''}</button>`).join('')}
       <button data-act="${r?'retire':'custom'}" class="menu-entry">${icon(r?'reset':'eclipse',21)}<span>${r?'End descent':'Oaths & daily run'}</span></button>
     </nav>
     </div>
     <div class="home-foot"><div class="row">
       ${small('options','settings','Options') + small('mute',g.save.settings.muted?'mute':'sound','Toggle sound') + small('help','help','How to play')}
       <span>${g.vault.warning?'Manual saves only':b.heirloom&&!r?'Inherited · '+D.relic(b.heirloom).name:b.rooms?'Level '+a.level+'   ·   '+b.rooms+' chambers cleared':'Local save'}</span></div>
-      <div class="row"><span class="home-ver">v1.1</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
+      <div class="row"><span class="home-ver">v1.2</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
 }
 function pause(g){
   const s=g.save
   return part(g.dueling?'The Mirror Court':g.training?'Training hall':'Chamber '+fmt(g.room.depth)+'  ·  '+D.BIOMES[g.room.biome],'Paused',`<div class="menu-column">
     ${button('resume','Resume','blade','primary')}
+    ${button('character','Character '+kbd('U'),'helm')}
     ${button('armory','Armory','shield')}
     ${g.dueling?button('mirror','Echo sequence','echo'):g.training?button('practice','Sparring partner','crossed'):button('map','Descent map','map')}
     ${button('help','How to play','help')}
@@ -96,13 +98,15 @@ function help(g,p){
       ['← / →','Turn the camera, independently from the cursor. You can also hold the middle mouse button and drag. Scroll to zoom.'],
       ['V / Z','V toggles mouse look for camera aim. Z turns the camera to face the way your hero is looking.'],
       ['F','Use a shrine, open loot or travel. Once gates open you can press 1 or 2 to travel directly.'],
+      ['U','Character, equipped gear and skill points. Drag the hero to rotate.'],
       ['I / T','Equipment and talent trees. Change gear before a fight or after clearing a room.'],
       ['M','Open the map. After chambers 2, 5, 8 and 11, look for the optional Hollow Ways.'],
       ['Esc / P','Pause. H opens this manual.']
     ]):page==='build'?`<h3>Break the crown</h3><p>Choose a route through twelve chambers. Each fourth chamber holds a sovereign. After the final victory, retire or descend into harder cycles.</p>
     <h3>Choose your class</h3><p>Switch at the title between descents. Each character keeps separate levels, silver, equipment and talents. The Chronicle and unlocked dyes are shared.</p>
     <h3>Equipment lasts</h3><p>Forge a slot with silver. Its rank and rune carry over when you equip something new. Lock gear to keep it safe from salvage. Duplicates strengthen rune types.</p>
-    <h3>Experiment between fights</h3><p>Earn talent points by leveling. Each path offers a keystone. Reset a tree for free. Weapon kills build mastery and permanent bonuses.</p>
+    <h3>Level your character</h3><p>Clear chambers to earn XP. If you fall, keep 12 XP per enemy defeated in that fight, up to 60. Each level gives two skill points and a separate talent point. Spend or refund points in Character between fights. Select a slot to try on gear, then equip the piece you like.</p>
+    <h3>Specialize your build</h3><p>Each talent path offers a keystone. Reset a tree for free. Class choices unlock at levels 2, 4 and 6. Weapon kills build mastery and permanent bonuses.</p>
     <h3>Relics last one descent</h3><p>Each reward lets you choose a relic. Synergies stack until you fall. At the next descent your gear, silver, talents, discoveries and dyes remain.</p>`:
     keyList([['LS / RS','Move and look. Click the left stick to sprint. Click the right stick for your class power.'],['X / RT','Light and charged heavy strikes.'],['LB / B','Guard and dodge.'],['RB / LT','Leap and weapon art.'],['Y / ↑','Echo and flask.'],['A / Start','Interact and pause. Use the mouse or keyboard in menus.']])}
     </div>`,'medium')
@@ -130,13 +134,16 @@ function reward(g){
   const trade=!p.excursion&&r.type==='trader'?`<h4>Wandering smith · ${p.traded?'Trade complete':a.silver+' silver'}</h4><div class="row wrap trades">${D.TRADES.map(([id,name,price])=>button('trade:'+id,name+' · '+price,'','compact',p.traded||price>a.silver)).join('')}</div>`:''
   const runes=p.runes.map(id=>A.RUNES.find(r=>r.id===id).name).join(', ')
   return part('Chamber '+fmt(r.depth)+'  ·  '+(p.excursion?'Hollow Ways':p.secret?'Perfect chime':'Cleared'),p.levels?'Level '+a.level+' reached':'The reliquary',`
+    <div class="rise-reward">${xpMeter(a)}${p.levels?`<div>${icon('star',17)} +${p.levels*A.POINTS_PER_LEVEL} skill points  ·  +${p.levels} talent point${p.levels>1?'s':''}${C.pointsReady(a)?' · Class choice ready':''}</div>`:''}</div>
     <div class="payout row wrap"><b>+${p.silver} silver</b><span>+${p.xp} XP</span><span class="pos">+${Math.round(p.healed)} HP</span>
     ${runes?`<span>Rune · ${runes}</span>`:''}${p.salvage?`<span>Bag full · ${p.salvage} auto-salvaged</span>`:''}</div>
     <div class="drops">${p.items.map(id=>a.bag.find(it=>it.id===id)).filter(Boolean).map(it=>itemSummary(g.save,it)).join('')}</div>
     ${trade}
     ${choices?`<div class="row between"><h4>${need?'Choose a relic':extra&&p.picked.length===1?'Blood altar · optional second relic':'Relic bound'}</h4><span class="dim">Lasts this descent</span></div>
     <div class="offers">${choices}</div>`:'<p>Every relic in the court is yours.</p>'}
-    <div class="row between end-row">${button('armory','Armory'+(A.points(a)?' · '+A.points(a)+' pts':''),'shield')}
+    <div class="row between end-row wrap"><div class="row wrap">
+    ${button('character','Character'+(A.skillPoints(a)?' · '+A.skillPoints(a):''),'helm',A.skillPoints(a)?'golden':'')}
+    ${button('armory','Armory'+(A.points(a)?' · '+A.points(a):''),'shield')}</div>
     ${button('accept',r.depth===12?'Claim victory':'Open gates','portal','primary',!!need)}</div>`,'reward','')
 }
 function atlas(g){
@@ -188,6 +195,7 @@ function ending(g,win){
   return part(win?'The last sovereign':'The echo fades',win?'The crown lies empty':'Fallen in chamber '+r.depth,`
     <div class="end-crest">${insignia()}</div>
     <p>${win?'Your blade rests where a crown once stood. Far below the empty throne, another bell begins to ring.':'Your relics return to the court. You keep your gear, silver, mastery and talents.'}</p>
+    ${win?'':`<div class="rise-reward">${xpMeter(g.save.armory)}${r.keptXP?`<div>+${r.keptXP} XP kept from your last fight</div>`:''}</div>`}
     ${tally([['Chambers',r.rooms],['Enemies',r.kills],['Parries',r.parries],['Silver',r.silver],['Time',time(r.time)]])}
     <div class="row center wrap">${win?button('gate:0','Enter Endless','eclipse','primary')+button('victory-exit','Retire victorious','crown'):
       (g.save.book.remnant?button('mirror','Face your Echo','echo','challenge'):'')+button('retry','New descent','reset','primary')+button('after-armory','Armory','shield')+button('title','Title','back')}</div>`,'medium result','')
@@ -254,7 +262,8 @@ export function panels(g,screen,p){
     case 'play':return ''
     case 'pause':return pause(g)
     case 'practice':return practice(g,p)
-    case 'armory':return part(g.training?(g.hall.ascended?'Ascended practice':'Training hall')+'  ·  Temporary build':'Permanent progression',C.current(g.kit).name+' · Armory',arsenal(g,p),'armory-panel')
+    case 'armory':return `<div class="shade"></div><section class="panel armory-panel" aria-label="Armory">
+      ${armoryHeader(g)}<div class="panel-inner">${arsenal(g,p)}</div></section>`
     case 'options':return settings(g,p)
     case 'help':return help(g,p)
     case 'custom':return custom(g,p)

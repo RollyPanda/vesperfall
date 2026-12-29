@@ -1,6 +1,6 @@
 # Vesperfall · Echoes of the Crown
 
-**1.1.0 playtest** · A third-person action roguelite for desktop Chrome. Cross twelve chambers, challenge the three sovereigns and take your build into Endless or retire with the crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
+**1.2.0 playtest** · A third-person action roguelite for desktop Chrome. Cross twelve chambers, challenge the three sovereigns and take your build into Endless or retire with the crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
 
 ## Play on Mac
 
@@ -18,7 +18,7 @@ Compatibility graphics is a separate low-poly mode. The game can switch to it au
 
 ## First descent
 
-- Press **B** at the title to choose a class. Spend your first talent point in the Armory. Try the Training hall to test equipment or an Ascended build without spending your character's resources.
+- Press **B** at the title to choose a class. Press **U** for Character and assign your first two skill points. Spend your separate talent point in the Armory. Try the Training hall to test equipment or an Ascended build without spending your character's resources.
 - Start **Begin descent**. Aim at an enemy’s chest and click to strike. You can strafe away from your target while aiming. Arrows take time to arrive, so lead moving enemies. Hold **Tab** to preview a leap. Turn the camera before pressing **E**.
 - Guard just before impact to parry, then punish the opening. Roll through violet attacks. Watch for off-screen warnings and leave stamina for an escape.
 - Press **F** after clearing a chamber. Bind a temporary relic, spend silver at the forge and choose a gate on the map. Bosses guard rooms 4, 8 and 12. The Hollow Ways opens after rooms 2, 5, 8 and 11. Restore three seals and return through the north arch.
@@ -35,10 +35,30 @@ Compatibility graphics is a separate low-poly mode. The game can switch to it au
 | Preview Skyfall, leap along camera heading | Hold Tab, E. Walls can shorten the 5.8 m leap. |
 | Class power, weapon art, summon Echo at full focus | G, R, Q |
 | Drink flask, interact | C, F |
-| Map, armory, talents | M, I, T |
+| Character, armory, talents, map | U, I, T, M |
 | Manual, pause | H, Esc or P |
 
 A standard gamepad also supports combat. Use the keyboard or mouse for menus.
+
+## Build a character
+
+**U** opens your character between fights. Click a slot on the left and select another item to see it on your hero. Drag the figure or focus it and use the arrow keys. Home restores the original angle. Compare the highlighted stat changes and choose **Equip**, or press **Esc** to cancel. Inspect opens that item at the forge. The cloak swatches use dyes earned across your roster.
+
+A ring around your level tracks XP in combat. Clearing chambers pays XP. If you fall during a fight in an uncleared chamber, each enemy you defeated in that fight earns 12 XP, up to 60. You keep all your levels. The level cap is 18.
+
+Every level, including level one, gives **two skill points** and **one talent point**. Older characters start with all their skill points available. Use **+** to train a rank, **−** to refund it, or **Reset for free** to try a new build. Each attribute has ten ranks. Point changes save immediately outside practice. You can inspect gear and stats during a fight, then change them once the room is clear.
+
+| Attribute | Each rank adds |
+| --- | --- |
+| Strength | 0.5 damage and 1.5% posture damage |
+| Defense | 1% damage reduction and 2 ms of parry time |
+| Vitality | 3 maximum HP and 1 HP per flask |
+| Speed | 0.08 m/s and 1% less stamina spent on rolls |
+| Dexterity | 1% critical chance and 1% attack speed |
+| Endurance | 3 stamina and 0.6 stamina per second |
+| Spirit | 2% focus gain and 3% Echo damage |
+
+Select any attribute to see its combat value and how much comes from gear and trained ranks. Gear includes item rolls, forge upgrades, sockets and matching armor. **Combat stats, sets & mastery** lists all 18 combat values, matching pieces and weapon experience. The damage reduction ceiling is 60%.
 
 ## Choose your class
 
@@ -56,7 +76,7 @@ Choose techniques in **Armory → Arts**. A Warrior unlocks each alternate art a
 
 ## What persists
 
-Each class keeps its own level, silver, gear, forge ranks, runes, talents, mastery and equipped dye. Discoveries and unlocked dyes travel with you. Earlier single-character saves load as Warriors. Routes, vitals and bound relics belong to a descent. Reloading during combat restarts the chamber from its checkpoint. Restoring a seal or beating a patrol in the Hollow Ways creates a checkpoint there.
+Each class keeps its own level, skill ranks, silver, gear, forge ranks, runes, talents, mastery and equipped dye. Discoveries and unlocked dyes travel with you. Earlier single-character saves load as Warriors. Routes, vitals and bound relics belong to a descent. Reloading during combat restarts the chamber from its checkpoint. Restoring a seal or beating a patrol in the Hollow Ways creates a checkpoint there.
 
 The browser stores two alternating, checksummed snapshots. If one fails validation, the game tries the previous revision. A tab that detects newer progress stops writing and offers recovery instructions. Keep a separate export. Clearing site data removes both snapshots.
 
@@ -83,6 +103,11 @@ npm run build
 node tools/build.mjs --test
 python3 tools/package.py
 node tests/mac-check.mjs
+node tests/attribute-combat.mjs
+node tests/character.mjs
+NO_GL=1 node tests/character.mjs
+node tests/portrait.mjs
+node tests/twilight.mjs
 QUALITY=2 node tests/offline-open.mjs
 node tests/release.mjs
 node tests/display.mjs
@@ -101,6 +126,7 @@ Browser tests use Playwright Core with an installed Chromium. Set `CHROME` to it
 - `src/` contains the 90 Hz Rust simulation, hit detection, enemy patterns, spatial queries and WebAssembly exports. It has no external Rust crate dependencies.
 - `web/game.js` coordinates combat, inventory and saves. `web/engine.js` decodes the WebAssembly snapshot. `web/descent.js` owns routes and rewards.
 - `web/classes.js` manages character switching, armor sets and class talents. `web/armory.js` manages equipment and shared skills. `web/maze.js` and `web/expedition.js` run the Hollow Ways. `web/echo.js` records and resolves lost combat signatures.
+- `web/character.js` builds the character sheet. `web/portrait.js` renders the equipped mesh via WebGL or the CPU fallback. `web/twilight.js` animates the painted frontispiece.
 - `web/view.js` drives Three.js, procedural rooms, articulated characters, effects and lighting. `web/low-view.js` and its supporting modules draw the same simulation on a 2D canvas when compatibility mode is active.
 - [Armory notes](docs/armory.md) and [audio notes](docs/audio.md) cover progression and sound.
 

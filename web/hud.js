@@ -5,7 +5,7 @@ import {toneWords} from './props.js'
 import {current,pointsReady} from './classes.js'
 import {reticle,drawGuide} from './guide.js'
 import {covered,Threats} from './threat.js'
-import {points} from './armory.js'
+import {points,skillPoints,xpNext} from './armory.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const field=(id,name)=>`<div class="pool ${id}"><i id="${id}-fill"></i><span id="${id}-value"></span><b>${name}</b></div>`
@@ -34,7 +34,7 @@ export class HUD{
     this.labels.clear();this.pops=[]
     const technique=g.technique(g.stats.weapon),role=current(g.kit)
     this.root.innerHTML=`<div class="hud-fade"></div>
-    <div class="pools"><div class="crest">${insignia()}<b id="lv">${g.kit.armory.level}</b></div>
+    <div class="pools"><div class="crest"><svg class="xp-ring" viewBox="0 0 80 80" aria-hidden="true"><circle id="level-fill" cx="40" cy="40" r="37" pathLength="100"/></svg>${insignia()}<b id="lv">${g.kit.armory.level}</b></div>
       <div class="meters">${field('blood','HP')+field('vigor','STA')+field('spirit','FOCUS')}</div></div>
     <div class="class-flag" style="--accent:${role.color}">${icon(role.icon,15)}${role.name}<span id="class-buff"></span></div>
     <section class="chapter"><div><span>${r.remnant?'ECHO DUEL':r.practice?'TRAINING':(r.depth>12?'ENDLESS':'CHAMBER')+'  '+String(r.depth).padStart(2,'0')+(r.depth<=12?' / 12':'')}</span>
@@ -52,7 +52,7 @@ export class HUD{
       ${action('G','power',icon(role.power[2],28),role.power[0])}
       ${action('Q','echo',icon('echo',27),'Echo')}
     </div>
-    <div class="hotlinks">${kbd('M')} ${r.remnant?'Moves':r.practice?'Practice':'Map'} ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
+    <div class="hotlinks"><div class="hero-shortcut">${kbd('U')} Character <span id="available"></span></div>${kbd('M')} ${r.remnant?'Moves':r.practice?'Practice':'Map'} ${kbd('I')} Armory <span id="unspent"></span> ${kbd('Esc')} Menu</div>
     <canvas class="radar" width="248" height="248"></canvas><div id="tutorial"></div>
     ${reticle}`
     this.el=Object.fromEntries([...this.root.querySelectorAll('[id]')].map(n=>[n.id,n]))
@@ -65,7 +65,9 @@ export class HUD{
   status(){
     if(!this.el||!this.g.room)return
     this.stats=this.g.stats
-    const n=points(this.g.kit.armory)+pointsReady(this.g.kit.armory)
+    const a=this.g.kit.armory,n=points(a)+pointsReady(a),free=skillPoints(a),next=xpNext(a)
+    this.el['level-fill'].style.strokeDasharray=(next?a.xp/next*100:100)+' 100'
+    setText(this.el.available,free?'+'+free:'')
     setText(this.el.unspent,n?'+'+n:'')
     setText(this.el['potion-heal'],'Restores '+num(this.stats.flask)+' HP')
     setText(this.el.lv,this.g.kit.armory.level)

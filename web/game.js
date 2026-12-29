@@ -72,10 +72,7 @@ export class Game{
     this.audio.sfx('learn')
     return true
   }
-  get look(){
-    const arm=this.kit.armory,weapon=A.equipped(arm,'weapon')
-    return {role:C.roleOf(this.kit),weapon:weapon.weapon,dye:this.kit.settings.dye,tier:Math.min(5,weapon.rarity+Math.floor(arm.slots.weapon.rank/3))}
-  }
+  get look(){return C.appearance(this.kit)}
   watchCareer(){
     this.mastery=this.save.book.mastery.slice()
     this.level=this.save.armory.level
@@ -103,8 +100,12 @@ export class Game{
           this.ui.notify(art[0]+' unlocked  ·  Armory → Arts',5600,art[2])
         }
       }
-      if(C.TIERS.some(t=>this.level<t&&this.save.armory.level>=t))
-        this.ui.notify('New class talent  ·  Armory → Class',4500,C.current(this.save).icon)
+      const levels=this.save.armory.level-this.level
+      if(levels>0){
+        const choice=C.TIERS.some(t=>this.level<t&&this.save.armory.level>=t)
+        const gain=levels*A.POINTS_PER_LEVEL+' skill points  ·  '+levels+' talent point'+(levels>1?'s':'')
+        this.ui.notify('Level '+this.save.armory.level+'  ·  +'+gain+(choice?'  ·  Class choice ready':''),5200,C.current(this.save).icon,'level')
+      }
       this.watchCareer()
     }
     const medals=D.medals(this.save)

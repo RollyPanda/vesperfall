@@ -1,0 +1,119 @@
+/* Frontispiece. Motion is ornamental. Hit targets never drift with it. */
+#ui.refreshed .panel,#ui.refreshed .welcome{animation:none}
+body:not(.motion) .toast{animation:none}
+#ui .brand .sigil{position:relative;isolation:isolate}
+.brand .sigil i{position:absolute;left:15%;top:2%;width:70%;aspect-ratio:1;z-index:-1;border-radius:50%;
+ color:#c9a466;border:1px solid #e8b96450;box-shadow:inset 0 0 0 4px #080f1877,inset 0 0 0 5px #dbaf532e;
+ background:repeating-conic-gradient(#f3c47191 0deg .85deg,transparent .95deg 7.5deg);
+ mask-image:radial-gradient(closest-side,transparent 85%,black 86%)}
+.brand .sigil:before,.brand .sigil:after{content:'';position:absolute;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,#e49e391f,transparent);inset:-10% -40%}
+.brand .sigil:after{inset:14% -5%;
+ background:radial-gradient(circle at 3% 52%,#f5c076 0 1px,transparent 1.6px),radial-gradient(circle at 97% 52%,#f5c076 0 1px,transparent 1.6px),
+ linear-gradient(90deg,transparent,#f4c4696e 10%,transparent 30% 70%,#f4c4696e 90%,transparent) center 52%/100% 1px no-repeat}
+#ui .brand h1{background-image:linear-gradient(107deg,transparent 38%,#fff9d890 49%,#fffef7e0 50%,#fff6ce42 55%,transparent 63%),
+ linear-gradient(#fffcec 23%,#ffe8bc 47%,#d49d53 85%);background-size:300% 100%,100% 100%;background-position:100% 0,0 0}
+#ui .start-list .current-role{border-color:#c7ab7954;margin-inline:3.4%;gap:.57em;
+ background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 13%,#0a101b),#111822d9);
+ clip-path:polygon(2% 0,98% 0,100% 14%,100% 86%,98% 100%,2% 100%,0 86%,0 14%)}
+#ui .current-role b{margin:0}.current-role em{margin-right:auto;color:#dfc595;font-size:.89em;font-weight:600}
+#ui .current-role:hover{border-color:#edc783;box-shadow:inset 0 0 20px #d9a25321}
+.start>em{position:absolute;inset:3px;overflow:hidden;pointer-events:none;clip-path:polygon(0 50%,4.7% 0,95.3% 0,100% 50%,95.3% 100%,4.7% 100%)}
+.start>em:before{content:'';position:absolute;inset:0;background:linear-gradient(114deg,transparent 28%,#fff5ce47 45%,#fffaf999 48%,#fffae561 55%,transparent 70%);transform:translateX(-95%)}
+.start-list .menu-entry:focus-visible,.start-list .menu-entry:hover{background:linear-gradient(90deg,transparent 1%,#d69c3b18 38% 62%,transparent 99%)}
+.start-list .menu-entry:after{content:'';position:absolute;inset:auto 14% 0;height:1px;background:linear-gradient(90deg,transparent,#dca563,transparent);
+ transform:scaleX(0);transition:transform .34s var(--ease)}
+.menu-entry:is(:hover,:focus-visible):after{transform:scaleX(1)}
+#ui .menu-entry[data-act=character] .notify-dot{color:#b7f4e3;background:#0a2126d4;border-color:#81e1d5c9;box-shadow:0 0 19px #76c9c021}
+#ui .menu-entry .notify-dot{width:1.53em;height:1.53em;font-size:.81rem}
+.motion .brand .sigil{animation:sigil-hover 6.5s ease-in-out infinite alternate}
+.motion .brand .sigil i{animation:dial 91s linear infinite}
+.motion #ui .brand h1{animation:letter-shine 15s ease-in-out 1.3s infinite}
+.motion .start>em:before{animation:beam 9.5s ease-in-out .83s infinite}
+.motion .start .glyph,.motion .menu-entry .glyph,.motion .current-role .glyph,.motion .piece-art{transition:transform .34s var(--ease),filter .34s}
+.motion .start:hover>.glyph,.motion .current-role:hover>.glyph:last-child{transform:translateX(3px)}
+.motion .menu-entry:hover>.glyph{transform:translateX(3px) scale(1.12);filter:drop-shadow(0 0 5px #f2c07091)}
+.motion .worn-piece:hover .piece-art{transform:translateX(2px) scale(1.06)}
+@keyframes sigil-hover{from{transform:translateY(-2px)}to{transform:translateY(2px)}}
+@keyframes dial{to{transform:rotate(1turn)}}
+@keyframes letter-shine{0%,82%{background-position:100% 0,0 0}100%{background-position:0 0,0 0}}
+@keyframes beam{0%,77%{transform:translateX(-90%)}100%{transform:translateX(90%)}}
+
+
+#ui .panel header{position:relative;isolation:isolate}
+#ui .panel header:after{content:'';position:absolute;bottom:-1px;left:26%;width:25%;height:1px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#f8ce84c9,transparent);box-shadow:0 0 14px #e5bd7040;opacity:.58}
+.motion #ui .panel header:after{animation:header-spark 8s ease-in-out infinite alternate}
+@keyframes header-spark{from{transform:translateX(-85%);opacity:.46}to{transform:translateX(186%);opacity:.86}}
+#ui .start-list{width:clamp(292px,24.5vw,390px)}
+#ui .current-role{white-space:nowrap}
+.motion #ui:not(.refreshed) .panel{animation:menu-rise .29s var(--ease)}
+@keyframes menu-rise{0%{opacity:0;transform:translateY(8px) scale(.994)}to{opacity:1;transform:none}}
+#ui .panel:before,#ui .panel:after{width:34px;height:34px;border:none;
+ background:
+ linear-gradient(90deg,#ffdc98,#be8d4655) top left/100% 3px no-repeat,
+ linear-gradient(#ffdc98,#be8d4655) top left/3px 100% no-repeat,
+ linear-gradient(135deg,transparent 0 17%,#ae8c56 18% 19%,transparent 20%)}
+#ui .tabs .btn{position:relative}
+#ui .tabs .btn.selected:before{content:'';position:absolute;left:calc(50% - 3px);width:6px;height:6px;background:var(--bright);
+ bottom:-4px;transform:rotate(45deg);box-shadow:0 0 10px #ecbf68a3}
+body[data-page=armory] #toasts{top:5vh;bottom:auto;left:41%;max-width:32vw;justify-content:center}
+body[data-page=armory] .toast{max-width:32vw;text-align:center;padding:.48rem 1rem;box-shadow:0 3px 20px #031020a8}
+@media(min-width:811px){
+  #ui .armory-panel:has(.character){height:min(94vh,calc(650px + 14rem))}
+  #ui .armory-panel:has(.character) .panel-inner{display:flex;flex:1;flex-direction:column}
+  #ui .armory-panel:has(.character) .panel-inner>:not(.character){flex:none}
+  #ui .armory-panel .character{flex:1;min-height:377px;--board:clamp(380px,calc(94vh - 13.2rem),650px)}
+}
+/* Extra room for an undefeated remnant, and for short display modes. */
+@media(max-height:820px){
+  #ui .welcome .start-list{margin-top:2.58vh;gap:.4vh}
+  #ui .welcome .menu-entry{min-height:clamp(32px,5.45vh,48px);padding-block:.36em}
+  #ui .welcome .start{min-height:clamp(46px,7.55vh,70px);margin-bottom:1.08vh}
+  #ui .welcome .sigil{width:min(9vw,12vh)}
+  #ui .welcome:has(.challenge) .sigil{width:min(7vw,9.5vh)}
+  #ui .welcome:has(.challenge) .menu-entry{min-height:clamp(32px,5vh,42px)}
+  #ui .welcome:has(.challenge) .start-list{margin-top:1.6vh}
+}
+@media(max-width:1250px){
+  #ui .start-list .current-role{gap:.47em;font-size:13px;padding:.62em .76em}
+}
+@media(max-height:665px){
+  #ui .armory-panel .character{min-height:353px;--board:clamp(360px,calc(94vh - 11.65rem),480px)}
+  #ui .welcome{top:46%}
+  #ui .welcome .start-list{margin-top:2vh;gap:1px}
+  #ui .start-list .current-role{padding-block:.47em}
+  .home-foot .ico{min-height:2.5rem;width:2.5rem}
+  #ui .home-foot{bottom:2.4vh}
+  #ui .welcome:has(.challenge) .menu-entry{min-height:4.95vh;padding-block:.25em}
+}
+@media(max-width:820px){
+  #ui .welcome .start-list{max-width:92vw}
+  body[data-page=armory] #toasts,body[data-page=armory] .toast{max-width:78vw}
+  body[data-page=armory] #toasts{left:50%}
+}
+@media(max-height:540px){
+  #ui .welcome .sigil{width:9vh}
+  #ui .welcome .start-list{margin-top:1.2vh;gap:1px}
+  #ui .welcome .menu-entry{min-height:5.48vh;padding-block:.26em}
+  #ui .brand h1{font-size:min(5.86vw,9.7vh)}
+}
+@media(max-height:475px){
+  #ui .welcome .sigil{display:none}
+  #ui .welcome .menu-entry{padding-block:.15em;font-size:14px;min-height:26px}
+  #ui .welcome .brand h1{font-size:7.8vh}
+  #ui .welcome .start{min-height:38px}
+  #ui .home-foot .ico{width:2.1rem;min-height:2.1rem}
+}
+@media(prefers-reduced-motion:reduce){
+  #ui *,#ui *:before,#ui *:after{animation:none!important;transition:none!important}
+}
+
+
+#ui .reward header #toasts{position:static;transform:none;justify-items:end;flex:1;max-width:50%;gap:.3rem}
+.reward header .toast{font-size:.86rem;text-align:right;line-height:1.3;padding:.4rem .65rem}
+#ui .reward header #toasts:empty{display:none}
+@media(max-width:620px){
+  #ui .reward header{flex-wrap:wrap}
+  #ui .reward header #toasts{margin-top:.72rem;max-width:100%;flex-basis:100%;justify-items:start}
+  .reward header .toast{text-align:left}
+}

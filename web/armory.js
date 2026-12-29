@@ -51,7 +51,7 @@ const fieldColumn = i => freeze(Object.fromEntries(Object.keys(fields).map(k=>[k
 export const STAT_LABELS = fieldColumn(0)
 export const STAT_UNITS = fieldColumn(1)
 export const STAT_CAPS = fieldColumn(3)
-const BASE = fieldColumn(2)
+export const BASE = fieldColumn(2)
 
 function add(out, bonuses, factor=1) {
   for (const k in bonuses) {
@@ -65,6 +65,58 @@ export function statLines(bonuses) {
     const value = Math.round(bonuses[k] * 100) / 100
     return (value>0?'+':'') + value + STAT_UNITS[k] + ' ' + STAT_LABELS[k]
   })
+}
+
+// Rank purchases are permanent per character. The budget is derived from
+// level so a pre-1.2 save immediately receives its full allotment, even if
+// several levels were earned before the character last visited this menu.
+export const POINTS_PER_LEVEL=2
+export const MAX_RANK=10
+export const ATTRIBUTES=freeze([
+  {id:'strength',name:'Strength',icon:'blade',field:'damage',color:'#f39d74',effect:{damage:.5,stagger:1.5}},
+  {id:'defense',name:'Defense',icon:'shield',field:'armor',color:'#90c8ff',effect:{armor:1,parry:2}},
+  {id:'vitality',name:'Vitality',icon:'heart',field:'hp',color:'#ff9299',effect:{hp:3,flask:1}},
+  {id:'speed',name:'Speed',icon:'wind',field:'speed',color:'#71ddd7',effect:{speed:.08,dodge:1}},
+  {id:'dexterity',name:'Dexterity',icon:'bow',field:'crit',color:'#f0c584',effect:{crit:1,haste:1}},
+  {id:'endurance',name:'Endurance',icon:'bolt',field:'stamina',color:'#a1d892',effect:{stamina:3,regen:.6}},
+  {id:'spirit',name:'Spirit',icon:'echo',field:'focus',color:'#cdadff',effect:{focus:2,echo:3}}
+])
+export const rankOf=(s,id)=>s.skills?.[id]??0
+export const spentPoints=s=>ATTRIBUTES.reduce((sum,{id})=>sum+rankOf(s,id),0)
+export const skillPoints=s=>s.level*POINTS_PER_LEVEL-spentPoints(s)
+function validSkills(s){
+  if(s.skills===undefined)return true
+  return record(s.skills)&&Object.entries(s.skills).every(([id,n])=>
+    ATTRIBUTES.some(a=>a.id===id)&&inRange(n,1,MAX_RANK))&&skillPoints(s)>=0
+}
+export function train(s,id,amount=1){
+  if(!ATTRIBUTES.some(a=>a.id===id)||![-1,1].includes(amount))return false
+  const rank=rankOf(s,id)+amount
+  if(rank>MAX_RANK||rank<0||(amount>0&&skillPoints(s)<1))return false
+  if(rank)(s.skills??={})[id]=rank
+  else {
+    delete s.skills[id]
+    if(!Object.keys(s.skills).length)delete s.skills
+  }
+  return true
+}
+export function refundSkills(s){
+  if(!spentPoints(s))return false
+  delete s.skills
+  return true
+}
+export function skillBonuses(s){
+  const out={}
+  if(s.skills)for(const {id,effect} of ATTRIBUTES)add(out,effect,rankOf(s,id))
+  return out
+}
+// Equipment, forge work and runes share a source in the attribute readout.
+// Keep roll and socket logic here so comparisons agree with the equipped kit.
+export function slotStats(s,slot,preview=null){
+  const item=preview?.slot===slot?preview:equipped(s,slot)
+  const result=add({},item.stats)
+  add(result,forgeStats(s,slot))
+  return add(result,runeStats(s,s.slots[slot].rune,slot))
 }
 
 // The bit indices are part of the Wasm ABI, independent of UI ordering.
@@ -366,9 +418,7 @@ export function stats(s,previewItem=null) {
   const out = {...BASE,weapon:0,perks:0}
   for (const slot of SLOTS) {
     const item = previewItem?.slot===slot ? previewItem : equipped(s,slot)
-    add(out,item.stats)
-    add(out,forgeStats(s,slot))
-    add(out,runeStats(s,s.slots[slot].rune,slot))
+    add(out,slotStats(s,slot,previewItem))
     if (item.weapon!==null) out.weapon = item.weapon
     if (item.perk!==null) out.perks |= 1 << item.perk
   }
@@ -550,5 +600,5 @@ export function validArmory(s) {
     const node = talentById.get(id)
     if (!node || (node.requires.length && !node.requires.some(k=>s.talents.includes(k)))) return false
   }
-  return points(s)>=0
+  return points(s)>=0&&validSkills(s)
 }

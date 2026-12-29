@@ -1,3 +1,4 @@
+import {character,characterEvent,clearFitting,fitting,ledger} from './character.js'
 import * as A from './armory.js'
 import * as C from './classes.js'
 import {classPage,gearArt,weaponArt,sets} from './orders.js'
@@ -35,19 +36,20 @@ function setPreview(save,it,compact=false){
     ${lost?`<small class="neg">${old.name} ${lost} → ${lost-1} · ${description(old.bonuses[lost-2]).replace('+','−')}</small>`:''}
   </div>`
 }
-function setCollection(save){
-  const a=save.armory,worn=C.wornSets(save)
+function setCollection(save,preview=null){
+  const a=save.armory,worn=C.wornSets(save,preview)
   return `<div class="armor-sets"><h4>Armor sets</h4>
-    <p class="dim">Match two or three pieces for bonuses. Select a piece to inspect it. Checks mark equipped gear.</p>
+    <p class="dim">Match two or three pieces for bonuses. Select a piece to inspect it. ${preview?'Checks show the previewed outfit.':'Checks mark equipped gear.'}</p>
     ${C.current(save).sets.map(set=>{
       const count=worn.get(set)||0
       return `<div class="set-row">
         <div class="set-title">${icon(set.icon,18)} ${set.name} <span>${count} / 3 worn</span>
           <div class="set-pieces">${C.ARMOR_SLOTS.map(slot=>{
             // Prefer the worn piece, then the newest of the best rarity held.
-            const it=a.bag.filter(i=>i.slot===slot&&C.armorSet(save,i)===set).sort(byQuality(a))[0]
-            const on=it&&isWorn(a,it)
-            const title=set.name+' · '+slotNames[slot]+' · '+(it?(on?'Equipped · ':'Inspect · ')+C.gear(save,it).name:'Missing')
+            const current=preview?.slot===slot?preview:A.equipped(a,slot)
+            const on=C.armorSet(save,current)===set
+            const it=on?current:a.bag.filter(i=>i.slot===slot&&C.armorSet(save,i)===set).sort(byQuality(a))[0]
+            const title=set.name+' · '+slotNames[slot]+' · '+(it?(on?it===preview?'Preview · ':'Equipped · ':'Inspect · ')+C.gear(save,it).name:'Missing')
             return `<button ${it?'data-act="setpiece:'+it.id+'"':'disabled'} class="${on?'worn':''}" aria-label="${esc(title)}" title="${esc(title)}">${icon(boots[slot],17)}${on?icon('check',12):''}</button>`
           }).join('')}</div>
         </div>${setBonuses(set,count)}
@@ -55,12 +57,6 @@ function setCollection(save){
     }).join('')}</div>`
 }
 const byQuality=a=>(x,y)=>Number(isWorn(a,y))-Number(isWorn(a,x))||y.rarity-x.rarity||y.id-x.id
-function statSheet(s,next=s){
-  return `<div class="sheet">${Object.keys(A.STAT_LABELS).map(k=>{
-    const diff=num(next[k]-s[k])
-    return `<div><span>${A.STAT_LABELS[k]}</span><b>${diff?`<em class="${diff>0?'pos':'neg'}">${diff>0?'+':''}${diff}</em>`:''}${num(s[k])}${A.STAT_UNITS[k]}</b></div>`
-  }).join('')}</div>`
-}
 function delta(s,next){
   const changes=Object.keys(A.STAT_LABELS).filter(k=>num(next[k]-s[k])!==0)
   return changes.length?`<div class="changes"><b>Net change</b>${changes.map(k=>{
@@ -163,12 +159,11 @@ function talents(g,p){
       <p class="dim">Gain a point each level. Respecialize for free.</p>${button('respec','Reset talents','reset','compact thin',!g.mutable||!a.talents.length)}
     </aside></div>`
 }
-function sheet(g){
-  const s=g.stats,b=g.kit.book,dyes=D.unlockedDyes(b)
-  return `<div class="character-grid"><section><h4>Combat attributes</h4><p class="dim">Includes gear, set bonuses, talents, mastery and active relics.</p>${statSheet(s)}
-    <h4>Cloak dyes</h4><div class="dyes">${D.DYES.map(([name,c,why],i)=>`<button data-act="dye:${i}" title="${why}" style="--swatch:${c}" class="${i===g.kit.settings.dye?'selected':''}" ${dyes[i]?'':'disabled'}><i></i>${name} ${!dyes[i]?icon('lock',14):i===g.kit.settings.dye?icon('check',14):''}</button>`).join('')}</div>
-    <p class="dim">Hover over a locked dye for its challenge.</p></section>
-    <section>${setCollection(g.kit)}<h4>Weapon mastery</h4><p class="dim">Each rank grants +0.7 damage and +2% posture damage while wielding that weapon.</p>
+function sheet(g,p){
+  const b=g.kit.book,item=fitting(g,p)
+  return (p.records?button('overview',p.fitting?'Back to gear preview':'Character','back','thin compact overview'):character(g,p))+
+    `<div class="character-grid" ${p.records?'':'hidden'}><section>${p.records?ledger(g,item):''}</section>
+    <section>${setCollection(g.kit,item)}<h4>Weapon mastery</h4><p class="dim">Each rank grants +0.7 damage and +2% posture damage while wielding that weapon.</p>
     ${b.mastery.map((n,i)=>{
       const rank=D.weaponRank(n),next=D.MASTERY[rank+1]
       return `<div class="mastery">${weaponArt(C.roleOf(g.kit),i)}<div><div class="row between"><strong>${C.current(g.kit).weapons[i]} · ${rank}</strong><small>${next?n+' / '+next:'Mastered'}</small></div>
@@ -206,14 +201,15 @@ function arts(g){
     ${button('armtab:kit','Equipment','shield','compact')}</div>`
 }
 export function arsenal(g,p){
-  const a=g.kit.armory,key=p.tab||'kit',next=A.xpNext(a)
-  return `<div class="equip-header"><div class="tabs">${[['kit','Equipment','bag'],['talents','Talents · '+A.points(a),'tree'],['runes','Runes','rune'],['arts','Arts','crossed'],['discipline','Class'+(C.pointsReady(a)?' · '+C.pointsReady(a):''),'crown'],['sheet','Character','helm']].map(([k,t,i])=>button('armtab:'+k,t,i,k===key?'selected':'')).join('')}</div>
-    <div class="row"><span class="wallet">${art(9)} ${a.silver}</span><strong>Lv. ${a.level}</strong> <small>${next?a.xp+' / '+next+' XP':'MAX'}</small></div></div>
+  const a=g.kit.armory,key=p.tab||'kit'
+  return `<div class="equip-header"><div class="tabs">${[['sheet','Character'+(A.skillPoints(a)?' · '+A.skillPoints(a):''),'helm'],['kit','Equipment','bag'],['talents','Talents · '+A.points(a),'tree'],['runes','Runes','rune'],['arts','Arts','crossed'],['discipline','Class'+(C.pointsReady(a)?' · '+C.pointsReady(a):''),'crown']].map(([k,t,i])=>button('armtab:'+k,t,i,k===key?'selected':'')).join('')}</div>
+    </div>
     ${g.mutable?'':'<p class="read-only">Clear the chamber to change your build.</p>'}
     ${({kit:equipment,talents,runes,arts,discipline:classPage,sheet})[key](g,p)}`
 }
 export function arsenalEvent(ui,act,id){
   const g=ui.g,a=g.kit.armory,p=ui.params,slot=p.slot||'weapon',it=find(a,id)?C.gear(g.kit,find(a,id)):null
+  if(characterEvent(ui,act,id))return true
   const change=(fn,success,sound='equip')=>{
     if(g.modify(fn)){
       g.audio.sfx(sound)
@@ -235,14 +231,17 @@ export function arsenalEvent(ui,act,id){
       }
       break
     }
-    case 'armtab':p.tab=id;ui.refresh();break
+    case 'armtab':
+      clearFitting(p);p.tab=id;ui.refresh()
+      ui.root?.querySelector('.panel-inner')?.scrollTo(0,0)
+      break
     case 'setview':
-      p.tab='sheet';ui.refresh()
+      p.tab='sheet';p.records=true;ui.refresh()
       ui.root?.querySelector('.armor-sets')?.scrollIntoView({block:'nearest'})
       break
     case 'setpiece':
       if(!C.armorSet(g.kit,it))break
-      p.tab='kit';p.slot=it.slot;p.id=it.id;ui.refresh()
+      clearFitting(p);p.tab='kit';p.slot=it.slot;p.id=it.id;ui.refresh()
       ui.root?.querySelector('.inventory-item.selected')?.scrollIntoView({block:'nearest'})
       ui.root?.querySelector('.detail')?.scrollIntoView({block:'nearest'})
       break

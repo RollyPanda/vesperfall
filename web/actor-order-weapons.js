@@ -2,6 +2,7 @@
 // The elbow and palm pose the grip. Draw weight flexes two independent limbs
 // of a bow and pulls the middle of its string without CPU vertex rewrites.
 import {paint,add,tint,TAU} from './actor-mesh.js'
+import {quillon} from './actor-wardrobe.js'
 
 const {sin,cos}=Math
 const both=[-1,1]
@@ -96,6 +97,7 @@ export function warhammer(w,p,weapon,tier){
   }
   w.gem(p.gold,[0,y+.192*k,0],.081,.101,.062)
   w.gem(p.hot,[0,y+.233*k,0],.031,.069,.038)
+  quillon(w,p,y-.202*k,k,-1)
   return {tip:[0,y+.263*k,0],hilt:[0,y-.206*k,0]}
 }
 
@@ -110,7 +112,8 @@ export function knife(w,p,weapon,tier,s){
   ][weapon]
   const path=profile.map(([x,y])=>[x*s,y,0])
   const radii=profile.map(q=>q[2])
-  w.sweep((i,j)=>j%2?iron:silver,path,radii,[.018,.033,.024,.03,.018,.001])
+  w.sweep((i,j)=>j%2?iron:p.blade||silver,path,radii,[.018,.033,.024,.03,.018,.001])
+  quillon(w,p,.143,.62)
   for(const k of both){
     // Recessed fuller, sharpened edge and split talon quillons.
     const center=profile.map(([x,y],i)=>[x*s,y,[.018,.03,.024,.025,.016,.001][i]*k])
@@ -146,7 +149,8 @@ export function lance(w,p,weapon,tier){
   w.band(p.gold,1.581,.074,.074,.031)
   const k=heavy?1.34:trident?.72:1
   const blade=[[0,1.593,0],[0,1.714,0],[0,1.817,0],[0,height-.168,0],[0,height,0]]
-  w.sweep((i,j)=>j%2?p.metal:silver,blade,[.039,.087*k,.115*k,.061*k,.001],[.027,.041,.047,.025,.001])
+  w.sweep((i,j)=>j%2?p.metal:p.blade||silver,blade,[.039,.087*k,.115*k,.061*k,.001],[.027,.041,.047,.025,.001])
+  quillon(w,p,1.511,.88,-1)
   for(const s of both){
     const route=trident?[[0,1.6,0],[.183*s,1.682,0],[.213*s,1.821,0],[.202*s,2.009,0],[.174*s,2.157,0]]:
       [[0,1.577,0],[.092*s,1.651,0],[.187*s,1.678,0],[.249*s,1.753,0],[.334*s,1.904,0]]
@@ -173,7 +177,7 @@ export function recurve(w,p,weapon,tier){
   const bow=w.joint(w.current,'bow')
   const k=[1,.836,1.13][weapon]
   const long=weapon===2
-  const wood=paint(0x522f21,.64,.05)
+  const wood=p.blade?p.wood:paint(0x522f21,.64,.05)
   wrap(w,p,-.117,.124,.024,5)
   const start=[0,.065,-.215*k]
   const nock=w.joint(bow,'nock',start)
@@ -199,6 +203,7 @@ export function recurve(w,p,weapon,tier){
     w.sweep((i,j)=>j%2?p.gold:p.metal,branch,[.034,.042,.026,.001],[.024,.028,.022,.001],[1,0,0])
     w.gem(p.gold,[0,.248*s*k,.018],.067,.078,.05)
     w.gem(p.hot,[0,.247*s*k,.032],.072,.043,.033)
+    quillon(w,p,.249*s*k,.51*k,s)
     if(long||tier>=3){
       w.sweep(p.bone,[[0,.474*s*k,-.125],[0,.573*s*k,-.128],[0,.734*s*k,-.151]],
         [.031,.035,.001],[.022,.024,.001],[1,0,0])

@@ -1,5 +1,6 @@
 // Headless playtest of the release combat build, game loop and progression.
 // Node >=22.15. Run from the project root with node tests/descent-bots.mjs.
+// Add --train to spend points evenly, e.g. --train --role Archer --mode normal.
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {registerHooks} from 'node:module'
@@ -39,6 +40,14 @@ function headless(save) {
 }
 
 function upgrade(arm,weapon) {
+  // With --train, distribute earned skill points in Character screen order.
+  // As with equipment and talents, the light-only control never invests.
+  if(values.train){
+    while(A.skillPoints(arm)>0){
+      const stat=A.ATTRIBUTES[A.spentPoints(arm)%A.ATTRIBUTES.length]
+      assert.ok(A.train(arm,stat.id))
+    }
+  }
   for (const item of arm.bag) {
     if(item.slot==='weapon' && item.weapon!==weapon)continue
     const worn=A.equipped(arm,item.slot)
@@ -139,13 +148,15 @@ async function run(seed,mode,style,oaths=[],weapon=0,save=D.newSave(seed)) {
   assert.equal(last.rooms,last.result==='victory'?12:last.depth-1)
   assert.equal(last.parries,battles.reduce((n,b)=>n+b.parry,0))
   assert.ok(Math.abs(last.time-battles.reduce((n,b)=>n+b.time,0))<1e-6)
-  return {...last,mode,style,role:C.current(save).name,weapon:C.current(save).weapons[weapon],level:save.armory.level,battles}
+  const trained=values.train?{skills:{...save.armory.skills}}:{}
+  return {...last,mode,style,role:C.current(save).name,weapon:C.current(save).weapons[weapon],level:save.armory.level,...trained,battles}
 }
 
 // Default is a small comparative suite. Supply filters to drill into one
 // case or --json to inspect individual encounters. Repeats retain the armory.
 const {values,positionals}=parseArgs({allowPositionals:true,options:{
   seed:{type:'string',default:'1'},mode:{type:'string'},style:{type:'string'},
+  train:{type:'boolean'},
   master:{type:'boolean'},role:{type:'string'},weapon:{type:'string'},oaths:{type:'string'},runs:{type:'string',default:'1'},json:{type:'boolean'}
 }})
 const n=Number(positionals[0]??8),start=Number(values.seed),repeat=Number(values.runs)
@@ -200,5 +211,6 @@ for(const {mode,style,oaths} of cases) {
 if(values.json)console.log(JSON.stringify(results,null,2))
 else {
   console.log(meta.name, meta.weapons[weapon], '·', n, 'profiles starting at seed',start,'·',results.length,'runs')
+  if(values.train)console.log('Character ranks distributed evenly, except for the light-only control.')
   console.table(rows)
 }

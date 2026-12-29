@@ -150,6 +150,7 @@ export function baseSheet(save,preview=null,trial=null){
   if(artChoice(save,s.weapon,trial))s.perks|=1<<25
   return s
 }
+export const COMBAT_CAPS=Object.freeze({armor:60,crit:85})
 export function sheet(save,preview=null){
   const s=baseSheet(save,preview)
   for(const id of save.run?.relics??[]){
@@ -157,7 +158,7 @@ export function sheet(save,preview=null){
     if(r?.perk!=null)s.perks|=1<<r.perk
     for(const [k,v] of Object.entries(r?.stats||{}))s[k]+=v
   }
-  s.hp=Math.max(20,s.hp);s.armor=Math.min(60,s.armor);s.crit=Math.min(85,s.crit)
+  s.hp=Math.max(20,s.hp);s.armor=Math.min(COMBAT_CAPS.armor,s.armor);s.crit=Math.min(COMBAT_CAPS.crit,s.crit)
   return s
 }
 export function unlockedDyes(book){
@@ -424,10 +425,20 @@ export function summary(r,result){
   return {seed:r.seed,depth:r.depth,rooms:r.rooms,kills:r.kills,parries:r.parries,time:r.time,
     silver:r.silver,secrets:r.secrets,oaths:[...r.oaths],result}
 }
+// A failed fight keeps a small amount of experience for actual kills in
+// this encounter. Successful rooms already pay the full chamber reward.
 export function endRun(save,result='fallen',battle){
   if(!save.run)return false
   if(battle)logBattle(save,battle)
   save.book.lastRun=summary(save.run,result)
+  if(battle&&result==='fallen'&&!save.run.claimed){
+    const kills=Object.values(battle.kills).reduce((sum,n)=>sum+n,0)
+    if(kills){
+      const xp=Math.min(60,kills*12)
+      const bonus=A.grant(save.armory,{xp,silver:0,drops:0,runes:0})
+      if(bonus.xp)save.book.lastRun.keptXP=bonus.xp
+    }
+  }
   save.run=null
   return save.book.lastRun
 }

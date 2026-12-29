@@ -40,6 +40,13 @@ try{
   await page.keyboard.press('KeyE')
   await page.evaluate(()=>{const g=window.__game;for(let i=0;i<19;i++)g.play(1/60,null,false);g.play(1/60)})
   await shot('leap')
+  // Read-only during a live encounter. Closing must return to that exact fight.
+  await page.keyboard.press('u');await wait('armory')
+  assert.equal(await page.locator('[data-act="invest:strength"]').isDisabled(),true)
+  await click('fit:weapon');await click('try:3')
+  assert.equal(await page.locator('[data-act="wear:3"]').isDisabled(),true)
+  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await wait('play')
+  assert.equal(await page.evaluate(()=>window.__game.stats.weapon),0)
   await page.mouse.move(650,400);await page.mouse.down()
   const ordinaryClear=()=>page.evaluate(()=>{
     const g=window.__game
@@ -58,6 +65,27 @@ try{
   await page.keyboard.press('KeyF')
   await wait('reward')
   await shot('reward')
+  assert.match(await page.locator('.rise-reward').innerText(),/\+2 skill points/)
+  assert.equal(await page.locator('.reward header #toasts').count(),1)
+  assert.equal(await page.locator('[data-notice=level]').count(),0)
+  await click('character');await wait('armory')
+  const actor=()=>page.evaluate(()=>{
+    const g=window.__game
+    return [g.data.hero.hp,g.data.hero.max,g.run.hp,g.stats.hp,g.stats.damage,g.kit.armory.level]
+  })
+  const [hp,max,runHP,,damage,level]=await actor()
+  assert.equal(level,2)
+  assert.match(await page.locator('.points-available').innerText(),/4 skill points/)
+  await click('invest:vitality')
+  const [hpAfter,newMax,newRun,newSheet]=await actor()
+  assert.equal(newMax,max+3);assert.equal(newSheet,newMax)
+  assert.ok(Math.abs(hpAfter-newRun)<1e-4)
+  assert.ok(Math.abs((hpAfter-1)/(newMax-1)-(hp-1)/(max-1))<1e-5)
+  await click('refund:vitality')
+  assert.ok(Math.abs((await actor())[2]-runHP)<1e-6,'refund must not create free healing')
+  await click('invest:strength')
+  assert.equal((await actor())[4],damage+.5)
+  await page.keyboard.press('Escape');await wait('reward')
   await click('armory')
   await click('upgrade:weapon')
   await click('armtab:talents')
@@ -97,6 +125,7 @@ try{
   await click('confirm')
   await wait('title')
   assert.equal(await page.evaluate(()=>window.__game.save.armory.slots.weapon.rank),1)
+  assert.deepEqual(await page.evaluate(()=>window.__game.save.armory.skills),{strength:1})
   assert.deepEqual(errors,[])
   console.log('PASS offline combat, equipment, talents, gates, reload, death, save export and import')
 }finally{await browser.close()}

@@ -94,6 +94,7 @@ export class Controls{
       else g.panel('map')
     }
     else if(code==='KeyI'||code==='KeyB')g.panel('armory')
+    else if(code==='KeyU')g.panel('armory',{tab:'sheet'})
     else if(code==='KeyT')g.panel('armory',{tab:'talents'})
     else if(code==='KeyH'||code==='Slash')g.panel('help')
     else if(code==='KeyV'){

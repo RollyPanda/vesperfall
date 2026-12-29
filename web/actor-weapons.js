@@ -1,4 +1,5 @@
 import {paint,tint,add,TAU} from './actor-mesh.js'
+import {quillon} from './actor-wardrobe.js'
 
 // Local +Y runs up the grip into the blade. The hand pivot is the grip center.
 const BOTH=[-1,1]
@@ -37,10 +38,10 @@ function sword(w,p,variant,hero,tier){
   const at=i=>base+span*spine[i]
   const curve=cleaver?[0,0,0,.002,.032,.10]:[0,0,0,0,0,0]
   const blade=spine.map((_,i)=>[curve[i],at(i),0])
-  const steel=hero?paint(0xabdfed,.21,.62):paint(0x8794a4,.37,.55)
-  const inner=hero?paint(0x467698,.37,.55):p.plate
+  const steel=p.blade||(hero?paint(0xabdfed,.21,.62):paint(0x8794a4,.37,.55))
+  const inner=hero&&!p.blade?paint(0x467698,.37,.55):p.plate
   const shade=tint(inner,.62)
-  const shine=hero?paint(0x70f8f7,.2,.21,.63+tier*.08):p.edge
+  const shine=p.blade?tint(p.hot,.59):hero?paint(0x70f8f7,.2,.21,.63+tier*.08):p.edge
   const edge=hero||royal?p.hot:p.gold
   for(const s of BOTH){
     // Diamond cross section, bright bevel, dark central fuller.
@@ -76,6 +77,7 @@ function sword(w,p,variant,hero,tier){
     w.gem(shade,[0,base+.052,.052*s],width*.8,.095,.026)
     w.gem(p.hot,[0,base+.052,.069*s],width*.52,.061,.025)
   }
+  quillon(w,p,base+.122,massive?1.25:1)
   return {hilt:[0,base+.10,0],tip:[curve.at(-1),length,0],grip}
 }
 
@@ -86,7 +88,7 @@ function glaive(w,p,tier){
   w.loft(p.gold,[[.90,.04],[.98,.056],[1.03,.039],[1.07,.085],[1.13,.05]])
   w.band(p.hot,1.02,.052,.052,.022)
   const spine=[[0,1.06,0],[-.026,1.26,0],[-.005,1.50,0],[.054,1.69,0],[.19,1.864,0]]
-  const steel=paint(0x91cad8,.28,.52)
+  const steel=p.blade||paint(0x91cad8,.28,.52)
   w.sweep((i,j)=>(j===0||j===2)?p.plate:steel,spine,[.036,.086,.118,.083,.001],[.026,.046,.039,.023,.001])
   w.sweep(p.hot,[[-.035,1.075,0],[-.11,1.25,0],[-.113,1.548,0],[-.024,1.741,0],[.194,1.87,0]],
     [.008,.012,.012,.013,.001],[.008,.011,.011,.010,.001])
@@ -98,6 +100,7 @@ function glaive(w,p,tier){
     if(tier>=2)w.gem(p.hot,[.21*s,1.36,0],.015,.086,.015)
     if(tier>=4)w.gem(p.edge,[.233*s,1.414,0],.018,.066,.018)
   }
+  quillon(w,p,1.008,.84)
   return {tip:[.19,1.87,0],hilt:[0,.82,0],grip:-.80}
 }
 function hammer(w,p,abbot){

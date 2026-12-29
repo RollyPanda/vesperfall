@@ -1,3 +1,6 @@
+import {createTwilight} from './twilight.js'
+import {createPortrait} from './portrait.js'
+import {study,fitting} from './character.js'
 import {challenge} from './echo.js'
 import {embark,leaveMaze} from './expedition.js'
 import {HUD} from './hud.js'
@@ -14,6 +17,16 @@ export class Interface {
   constructor(g){
     this.g=g;this.root=$('#ui');this.toast=$('#toasts')
     this.live=new HUD(g,$('#hud'))
+    this.twilight=createTwilight($('#scenery'))
+    this.portrait=createPortrait()
+    this.quiet=window.matchMedia('(prefers-reduced-motion: reduce)')
+    this.quiet.addEventListener('change',()=>this.motion())
+    const inspect=e=>{
+      const id=e.target.closest('[data-attribute]')?.dataset.attribute
+      if(id&&this.params?.attribute!==id)study(this,id)
+    }
+    this.root.addEventListener('focusin',inspect)
+    this.root.addEventListener('pointerover',inspect)
     this.root.addEventListener('click',e=>{
       const b=e.target.closest('button[data-act]')
       if(!b||b.disabled)return
@@ -48,18 +61,36 @@ export class Interface {
         })
       }catch{this.notify('Invalid save file. Your character is unchanged.',4500)}
     })
-    $('#motes').innerHTML=Array.from({length:43},(_,i)=>`<i style="--left:${(i*73)%101}%;--off:${i%3*10+4}px;--d:${9+i%11}s;--delay:${-((i*1.87)%18)}s"></i>`).join('')
   }
-  show(screen,params={}){
+  motion(){
+    document.body.classList.toggle('motion',this.g.save.settings.motion&&!this.quiet.matches)
+  }
+  show(screen,params={},refresh=false){
     this.params=params
     const playing=screen==='play'
     document.body.dataset.page=screen
-    document.body.classList.toggle('motion',this.g.save.settings.motion)
+    this.motion()
+    this.root.classList.toggle('refreshed',refresh)
     document.body.classList.toggle('in-game',!!this.g.stage&&screen!=='loading')
+    this.twilight.setActive(screen==='title',this.g.save.settings.motion)
     this.live.root.hidden=!playing
     this.live.root.classList.remove('dead')
     this.root.innerHTML=panels(this.g,screen,params)
     this.root.hidden=playing
+    // Make space for announcements where they cannot cover gear or loot.
+    // The level itself is already printed above a chamber's rewards.
+    if(screen==='reward')this.toast.querySelector('[data-notice=level]')?.remove()
+    const rewardHead=this.root.querySelector('.reward header')
+    if(rewardHead)rewardHead.append(this.toast)
+    else if(this.toast.parentNode!==document.body)document.body.append(this.toast)
+    const stage=this.root.querySelector('.portrait-stage')
+    if(stage){
+      const look=C.appearance(this.g.kit,fitting(this.g,params))
+      this.portrait.show(stage,look,{
+        software:this.g.save.settings.software||this.g.graphicsFailed,
+        motion:this.g.save.settings.motion
+      })
+    }else this.portrait.hide()
     if(playing){
       this.live.setup()
       this.live.draw(this.g.data,this.g.stage,0)
@@ -68,12 +99,19 @@ export class Interface {
   }
   refresh(){
     const panel=this.root.querySelector('.panel-inner'),scroll=panel?.scrollTop||0
-    const list=this.root.querySelector('.kit-scroll'),y=list?.scrollTop||0
-    this.show(this.g.screen,this.params)
+    const list=this.root.querySelector('.kit-scroll,.fit-list'),y=list?.scrollTop||0
+    const focus=document.activeElement
+    const action=focus?.matches(':focus-visible')&&focus.dataset.act
+    this.show(this.g.screen,this.params,true)
     const fresh=this.root.querySelector('.panel-inner')
     if(fresh)fresh.scrollTop=scroll
-    const col=this.root.querySelector('.kit-scroll')
-    if(col)col.scrollTop=y
+    const col=this.root.querySelector('.kit-scroll,.fit-list')
+    if(col&&col.className===list?.className)col.scrollTop=y
+    if(action){
+      let target=[...this.root.querySelectorAll('button[data-act]')].find(b=>b.dataset.act===action)
+      if(target?.disabled)target=target.closest('.attribute')?.querySelector('.study')
+      target?.focus({preventScroll:true})
+    }
   }
   confirm(heading,text,yes){this.g.panel('confirm',{heading,text,yes})}
   click(a,id,k){
@@ -93,6 +131,7 @@ export class Interface {
         break
       case 'begin':case 'retry':g.newRun();break
       case 'continue':g.enter();break
+      case 'character':g.panel('armory',{tab:'sheet'});break
       case 'classes':g.panel('classes',{role:C.roleOf(g.save)});break
       case 'view-role':p.role=+id;this.refresh();break
       case 'pick-role':{
@@ -141,11 +180,25 @@ export class Interface {
     const g=this.g,screen=g.screen
     if(code==='Escape'){
       if(screen==='title'||screen==='loading'||screen==='error')return false
+      if(screen==='armory'&&this.params.fitting){this.click(this.params.records?'overview':'unfit');return true}
       if(screen==='victory'||screen==='result'){this.notify('Choose how to continue.');return true}
       if(screen==='reward'){g.resume();return true}
       if(screen==='pause')g.resume()
       else this.click('back')
       return true
+    }
+    if(screen==='armory'&&this.params.tab==='sheet'&&['KeyI','KeyT'].includes(code)){
+      this.click('armtab',code==='KeyT'?'talents':'kit')
+      return true
+    }
+    if(code==='KeyU'){
+      if(screen==='armory'){
+        if(this.params.records)this.click('overview')
+        else if(this.params.tab==='sheet')this.click('back')
+        else this.click('armtab','sheet')
+        return true
+      }
+      if(['title','reward','pause'].includes(screen)){this.click('character');return true}
     }
     if(screen==='title'){
       if(code==='Enter'&&target.tagName!=='BUTTON'){this.click(g.save.run?'continue':'begin');return true}
@@ -168,8 +221,9 @@ export class Interface {
     }
     return false
   }
-  notify(t,duration=2700,glyph='star'){
+  notify(t,duration=2700,glyph='star',notice=''){
     const row=document.createElement('div')
+    if(notice)row.dataset.notice=notice
     row.className='toast';row.innerHTML=icon(glyph,17)+'<span>'+esc(t)+'</span>'
     this.toast.append(row)
     if(this.toast.children.length>3)this.toast.firstElementChild.remove()
@@ -187,6 +241,9 @@ export class Interface {
   }
   hud(d,s,dt){this.live.draw(d,s,dt)}
   error(message,e){
+    this.twilight.setActive(false,false)
+    this.portrait.hide()
+    if(this.toast.parentNode!==document.body)document.body.append(this.toast)
     this.g.screen='error'
     this.root.hidden=false;this.live.root.hidden=true
     this.root.innerHTML=`<section class="panel medium"><header><h2>Vesperfall</h2></header><div class="panel-inner">

@@ -5,6 +5,7 @@ import {Object3D} from 'three'
 import {humanMotion} from './actor-motion.js'
 import {beastMotion} from './actor-beast.js'
 import {heightMap} from './actor-outfit.js'
+import {finish,gearKey} from './actor-wardrobe.js'
 
 const {min,max,sin,cos,PI,hypot}=Math
 const sides=[-1,1]
@@ -48,6 +49,22 @@ function paint(kind,role,dye,ghost,rival,elite,tier){
     blade:c(tier>=3||rival?bright:hero?0xcce7ed:0xcdc5bb,true),
     red:c(0xdb1b33,true)
   }
+}
+
+// Resolve only when the rig changes. Share the full renderer's small fixed
+// palette, so cycling gear cannot allocate a new color ramp for every drop.
+function dress(base,f,ghost){
+  if(!f)return base
+  const p={...base,finish:f}
+  if(f.plate){
+    p.plate=p.cloth=ramp(f.plate,ghost)
+    p.metal=ramp(f.metal,ghost)
+    p.blade=ramp(f.metal,ghost,true)
+  }
+  if(f.light)p.hot=ramp(f.light,ghost,true)
+  p.gold=ramp(f.trim,ghost,f.rank>=9)
+  p.edge=ramp(f.trim,ghost,true)
+  return p
 }
 
 // Vertices are shared across neighboring faces and projected only once.
@@ -216,6 +233,13 @@ function helm(m,p,kind,role,elite,tier){
       rod(h,p.gold,[.146*s,.213,-.019],[s*(king?.305:.211),king?.568:.448,-.12],.073,.005)
     if(hood)
       rod(h,role===3?p.hot:p.gold,[.139*s,.095,.154],[0,.332,.191],.02,.014)
+    const type=p.finish?.pattern
+    if(type>=0){
+      const [x,y,z]=[[.26,.49,-.11],[.068,.49,.06],[.365,.391,-.105],
+        [.289,.353,.03],[.208,.46,.112],[.109,.424,.211]][type]
+      rod(h,p.edge,[.141*s,.219,.116],[x*s,y,z],type===3?.1:.059,.004)
+      if(type===2||type===4)rod(h,p.metal,[.134*s,.226,.112],[x*s*.79,y*.87,z+.073],.055,.004)
+    }
   }
   if(king||abbot||hero&&tier>=3){
     loft(h,[p.gold,p.edge],[[.218,.234,.212],[.285,.217,.21],[.324,.238,.219]],6)
@@ -233,8 +257,29 @@ function helm(m,p,kind,role,elite,tier){
   }
 }
 
-function human(m,p,kind,role,weapon,tier,elite,ghost){
+function pendant(m,p,hips){
+  if(!p.finish)return
+  const {key}=p.finish
+  const x=-.156,z=.212
+  m.rod(hips,p.edge,[x,.079,.135],[x,-.036,z],.012)
+  if(key==='t1'){
+    for(const s of sides)m.rod(hips,p.hot,[x,-.025,z],[x+s*.049,-.151,z],.015)
+    return
+  }
+  const bell=key==='s6'||key==='abbot'
+  const profile=bell?[[-.157,.018],[-.122,.074],[-.027,.032]]:
+    key==='t3'?[[-.167,.053],[-.093,.013],[-.018,.053]]:
+    key==='t5'?[[-.198,.002],[-.066,.055],[-.021,.04]]:
+    [[-.177,.005],[-.091,.081],[-.011,.013]]
+  m.loft(hips,[p.hot,p.gold],profile.map(([y,r])=>[y,r,r*.64,x,z]),4,0)
+  m.ribbon(hips,p.hot,[[x,-.049,z+.047],[x-.025,-.087,z+.047],
+    [x,-.127,z+.047],[x+.025,-.087,z+.047]],.032)
+}
+
+function human(m,base,kind,role,weapon,tier,elite,ghost,gear){
   const {root,b,joint,loft,rod,ribbon,point,sheet}=m
+  const dressing=slot=>dress(base,finish(gear?.[slot],slot,role),ghost)
+  const p=dressing('chest'),feet=dressing('boots')
   const hero=kind==='hero',robe=kind==='widow'||kind==='seer',bow=role===2||kind==='archer'
   const twin=kind==='duelist'||role===3,large=kind==='regent'||kind==='abbot'||kind==='maul'||role===1
   const slim=robe||bow||twin,shoulder=large?.298:slim?.247:.271,width=large?.236:slim?.147:.196
@@ -252,10 +297,19 @@ function human(m,p,kind,role,weapon,tier,elite,ghost){
       const thigh=joint(hips,'thigh'+s,s*.114),shin=joint(thigh,'shin'+s,0,-.455)
       const boot=joint(shin,'foot'+s,0,-.425)
       loft(thigh,[p.dark,p.plate],[[-.484,.104],[-.26,.152],[.042,.16]])
-      loft(shin,[p.dark,p.metal,p.gold,p.plate],[
+      loft(shin,[feet.dark,feet.metal,feet.gold,feet.plate],[
         [-.46,.104,.129],[-.339,.119],[-.13,.138],[-.092,.148],[.058,.129,.188,0,.041]
       ],4,0)
-      loft(boot,p.dark,[[-.092,.143,.235,0,.074],[.036,.13,.208,0,.044],[.099,.102,.13]])
+      loft(boot,feet.finish?[feet.dark,feet.plate]:feet.dark,
+        [[-.092,.143,.235,0,.074],[.036,.13,.208,0,.044],[.099,.102,.13]])
+      const type=feet.finish?.pattern
+      if(type===0||type===4){
+        const y=type===0?-.261:-.369
+        rod(shin,feet.edge,[.071*s,y,-.025],[.117*s,y+.144,-.263],.045,.003)
+      }else if(type>=0){
+        const y=type===1?-.198:type===3?-.262:type===2?.057:-.046
+        rod(shin,feet.hot,[0,-.111,.129],[.067*s,y,.187],.049,.006)
+      }
     }
     const shoulderX=s*shoulder
     const plate=joint(body,'plate'+s,shoulderX,.434)
@@ -270,6 +324,11 @@ function human(m,p,kind,role,weapon,tier,elite,ghost){
     ],5)
     if(large||elite||role===4)rod(plate,p.edge,[.069*s,.061,0],[.288*s,.275,-.19],.091,.004)
     if(hero&&tier>=2||elite)rod(plate,p.hot,[.192*s,-.095,0],[.154*s,.085,.023],.035,.015)
+    const type=p.finish?.pattern
+    if(type>=0){
+      const rise=[-.119,-.201,.212,.295,-.159,.155][type]
+      rod(plate,type===1?p.hot:p.metal,[.104*s,.035,.077],[.306*s,rise,-.053],.079,.005)
+    }
   }
   if(robe){
     loft(hips,[p.gold,p.cloth,p.cloak,p.plate],[
@@ -298,12 +357,14 @@ function human(m,p,kind,role,weapon,tier,elite,ghost){
     ribbon(tab,p.cloak,[[-.133,.019,0],[.133,.019,0],[.115,-.367,.026],[0,-.548,.046],[-.115,-.367,.026]],.038)
   }
   if(hero){
+    pendant(m,dressing('charm'),hips)
     const flask=joint(b.hand1,'flask'),bottle=joint(hips,'bottle',.226,-.022,.086)
     for(const node of [flask,bottle])loft(node,[p.red,p.gold],[[-.091,.065],[.066,.078],[.127,.033]])
   }
-  helm(m,p,kind,role,elite,tier)
+  helm(m,dressing('helm'),kind,role,elite,tier)
+  if(role===1)kite(m,p,joint(b.hand1,'kite'))
   const data={floating:robe}
-  equipment(m,p,kind,role,weapon,data)
+  equipment(m,dressing('weapon'),kind,role,weapon,data)
   return humanMotion(b,{kind,role,weapon,ghost},data)
 }
 
@@ -354,7 +415,6 @@ function equipment(m,p,kind,role,w,data){
   const {b,rod,loft,joint,ribbon,filament,point}=m
   const h=b['hand-1'],off=b.hand1
   if(role===2){bow(m,p,w,data);return}
-  if(role===1)kite(m,p,joint(off,'kite'))
   if(kind==='guard'){
     const shield=joint(b.elbow1,'roundel',.142,-.144,0)
     shield.rotation.z=-PI/2
@@ -460,9 +520,9 @@ function hound(m,p){
   return beastMotion(m.b)
 }
 
-function make(kind,role,weapon,dye,tier,ghost,rival,elite){
+function make(kind,role,weapon,dye,tier,ghost,rival,elite,gear){
   const m=rig(),p=paint(kind,role,dye,ghost,rival,elite,tier)
-  const motion=kind==='hound'?hound(m,p):human(m,p,kind,role,weapon,tier,elite,ghost)
+  const motion=kind==='hound'?hound(m,p):human(m,p,kind,role,weapon,tier,elite,ghost,gear)
   const height=heightMap[kind]*(elite&&kind!=='hero'?1.072:1)
   m.root.scale.setScalar(height/sizes[kind])
   return {...m,height,motion}
@@ -481,10 +541,11 @@ export function createLowActors(){
       const w=kind==='hero'?look?.weapon??0:0
       const tier=look?.tier??0
       const dye=typeof look?.dye==='string'?parseInt(look.dye.slice(1),16):look?.dye??0xb81932
-      const key=[kind,role,w,tier,dye,ghost,rival,b.elite].join('/')
+      const gear=kind==='hero'&&!rival?look?.gear:null
+      const key=[kind,role,w,tier,dye,ghost,rival,b.elite,gearKey(gear)].join('/')
       let actor=actors.get(b.id)
       if(actor?.key!==key){
-        actor=make(kind,role,w,dye,tier,ghost,rival,b.elite)
+        actor=make(kind,role,w,dye,tier,ghost,rival,b.elite,gear)
         actor.key=key
         actors.set(b.id,actor)
       }

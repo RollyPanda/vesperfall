@@ -13,7 +13,7 @@ const bool=v=>typeof v==='boolean'
 const allowedOaths=OATHS.map(o=>o.id),loot=RELICS.map(r=>r.id)
 const mode=x=>['normal','nightmare','story','abyss'].includes(x)
 function validSummary(s){
-  return s===null||(s&&ints(s.seed,1,0xffffffff)&&ints(s.depth,1)&&['fallen','retired','victory'].includes(s.result)&&
+  return s===null||(s&&(s.keptXP===undefined||ints(s.keptXP,1,60))&&ints(s.seed,1,0xffffffff)&&ints(s.depth,1)&&['fallen','retired','victory'].includes(s.result)&&
     known(s.oaths,allowedOaths)&&['rooms','kills','parries','time','silver','secrets'].every(k=>ok(s[k])))
 }
 function validKit(kit,role){

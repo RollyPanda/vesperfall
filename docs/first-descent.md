@@ -20,6 +20,14 @@ There is no target lock. In a fight your feet, your swing and your leap can poin
 
 Switch classes between descents. Each character keeps their own level, silver, equipment, talents, equipped dye and weapon mastery. Unlocked dyes and discoveries travel with you. Look for a class choice at levels 2, 4 and 6. You can try a temporary Ascended build in Training without spending the resources you have earned.
 
+## Try your first build
+
+Press **U** for Character. A fresh hero has two skill points and a separate talent point. Start with Vitality and Defense for a more forgiving first chamber. For a quicker, heavier strike, put those points into Dexterity and Strength. You can refund a single rank or reset every rank between fights for free.
+
+The number beside an attribute is your current combat value. The ten ticks below its name show how many ranks you trained. Select a row to see its bonuses, including those from your gear. Click a piece of equipment, try on a replacement and turn the figure to inspect it. A preview changes the displayed totals. **Equip** commits the swap.
+
+Clear the first room to reach level two. Open **Character** at the reward screen to spend the new points. Check **Armory → Class** for your first specialization. If you fall before finishing a chamber, you keep up to 60 XP for enemies you defeated in that fight. The next time you play, you can continue building the same character.
+
 ## Protect a run
 
 Use a single game tab in a regular Chrome profile. Before moving or replacing the file, use **Options → Saves → Export save** and keep that JSON somewhere safe. Use **Import** to move your progress between a local file and localhost. A reload during a battle takes you back to the entrance of the chamber. Practice is disposable.
