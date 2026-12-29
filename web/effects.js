@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {worldPalette} from './world.js'
 import {random} from './descent.js'
+import {ParticleField} from './particles.js'
 
 const TAU=Math.PI*2,white=0xfff9cc,amber=0xffb448,blue=0x4afffb,pink=0xea73ff,scarlet=0xff371d
-const rgb=new T.Color(),up=new T.Vector3(0,1,0),dir=new T.Vector3(),temp=new T.Vector3()
+const rgb=new T.Color()
 const cap=x=>Math.min(1,Math.max(0,x))
 const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}
 const glowColor=(c,n=2)=>new T.Color(c).multiplyScalar(n)
@@ -61,7 +61,7 @@ function decal(geometry,mode,shade){
 
 class Sparks{
   constructor(root,max=1250){
-    this.max=max;this.next=0
+    this.max=max
     this.live=Array.from({length:max},()=>({life:0}))
     const geo=new T.BufferGeometry()
     this.geo=geo
@@ -86,28 +86,41 @@ class Sparks{
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`})
-    const dots=new T.Points(geo,this.mat);dots.frustumCulled=false;dots.renderOrder=6;root.add(dots)
+    const dots=this.dots=new T.Points(geo,this.mat);dots.frustumCulled=false;dots.renderOrder=6;root.add(dots)
+    this.clear(0)
+  }
+  clear(seed){
+    this.rng=random(seed^0x77da2e)
+    this.count=0;this.oldest=0
+    this.dots.visible=false;this.geo.setDrawRange(0,0)
   }
   add(x,y,z,c,r,life,vx,vy,vz,g=0,str=2.9){
-    const p=this.live[this.next++%this.max]
+    const p=this.live[this.count<this.max?this.count++:this.oldest++%this.max]
     rgb.set(c).multiplyScalar(str)
     p.x=x;p.y=y;p.z=z;p.r=r;p.life=life;p.max=life;p.g=g
     p.vx=vx;p.vy=vy;p.vz=vz;p.red=rgb.r;p.green=rgb.g;p.blue=rgb.b
   }
   burst(x,y,z,c,n,force,r=0.16,spread=0){
+    const rand=this.rng
     for(let i=0;i<n;i++){
-      const a=Math.random()*TAU,s=force*(.25+Math.random()*.75)
+      const a=rand()*TAU,s=force*(.25+rand()*.75)
       const u=Math.cos(a),v=Math.sin(a)
-      this.add(x+spread*u,y,z+spread*v,i%6?c:white,r*(.55+Math.random()),.22+Math.random()*.48,
-        u*s,(Math.random()-.23)*s*1.35,v*s,7.1,5)
+      this.add(x+spread*u,y,z+spread*v,i%6?c:white,r*(.55+rand()),.22+rand()*.48,
+        u*s,(rand()-.23)*s*1.35,v*s,7.1,5)
     }
   }
   update(dt){
     const a=this.geo.attributes
-    let n=0
-    for(const p of this.live){
-      if(p.life<=0)continue
+    // Keep a dense active prefix. A quiet room no longer scans or uploads
+    // the entire pool reserved for simultaneous boss and weapon effects.
+    for(let n=0;n<this.count;){
+      const p=this.live[n]
       p.life-=dt
+      if(p.life<=0){
+        this.live[n]=this.live[--this.count]
+        this.live[this.count]=p
+        continue
+      }
       const fade=cap(p.life/p.max)
       p.vy-=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt
       if(p.y<.05&&p.vy<0){p.vy*=-.43;p.y=.05}
@@ -115,10 +128,15 @@ class Sparks{
       a.light.setXYZ(n,p.red*fade,p.green*fade,p.blue*fade)
       a.size.setX(n,p.r*(.35+.65*fade));n++
     }
-    this.geo.setDrawRange(0,n)
-    for(const attr of Object.values(a))attr.needsUpdate=true
+    this.dots.visible=this.count>0
+    this.geo.setDrawRange(0,this.count)
+    if(this.count)for(const attr of Object.values(a)){
+      attr.clearUpdateRanges()
+      attr.addUpdateRange(0,this.count*attr.itemSize)
+      attr.needsUpdate=true
+    }
   }
-  dispose(){this.geo.dispose();this.mat.dispose()}
+  dispose(){this.dots.removeFromParent();this.geo.dispose();this.mat.dispose()}
 }
 
 // The path of the blade is taken from the skinned weapon sockets every frame.
@@ -213,15 +231,16 @@ export class Effects{
     this.plane=new T.PlaneGeometry(1,1)
     this.marks=[];this.rings=[];this.curves=[];this.shots=[];this.ribbons=new Map()
     this.sparks=new Sparks(this.root)
+    this.field=new ParticleField(this.root)
+    this.quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
     this.bolt=new T.OctahedronGeometry(1,1)
     this.arrow=arrowGeometry()
-    this.palette=worldPalette(0)
-    this.ambient=0;this.rng=random(17355)
+    this.rng=random(17355)
   }
   clear(room){
-    this.palette=worldPalette(room.biome)
     this.rng=random(room.seed+315)
-    for(const p of this.sparks.live)p.life=0
+    this.sparks.clear(room.seed)
+    this.field.clear(room)
     for(const m of this.rings.concat(this.curves,this.marks,this.shots)){m.visible=false;m.life=0}
     for(const r of this.ribbons.values())r.dispose()
     this.ribbons.clear()
@@ -277,7 +296,7 @@ export class Effects{
     m.material.uniforms.tint.value.set(c).multiplyScalar(2.1)
   }
   event(e){
-    const {x,z,a,b,c,id}=e,p=this.sparks,yaw=Math.atan2(e.dx,e.dz)
+    const {x,z,a,b,c,id,dx=0,dz=0}=e,p=this.sparks,yaw=Math.atan2(dx,dz)
     switch(e.type){
       case 'skill':{
         if(a===3){
@@ -285,7 +304,7 @@ export class Effects{
           this.ring(x,z,2.55,color,.47)
           for(let i=0;i<36;i++){
             const angle=TAU*i/36,dx=Math.cos(angle),dz=Math.sin(angle)
-            p.add(x+dx*.68,.14,z+dz*.68,color,.18,.52,dx*.32,1.9+Math.random()*2.5,dz*.32,0,3.1)
+            p.add(x+dx*.68,.14,z+dz*.68,color,.18,.52,dx*.32,1.9+this.rng()*2.5,dz*.32,0,3.1)
           }
         }
         break
@@ -293,16 +312,21 @@ export class Effects{
       case 'swing':{
         if(a<.05||b<.01)break
         const color=id?0x998aff:c>=4?amber:blue
-        if(c===8){p.burst(x,.48,z,color,49,5.6,.31,1.35);this.ring(x,z,a,color);break}
+        if(c===8){p.burst(x,.38,z,color,27,5.6,.18,1.35);this.ring(x,z,a,color);break}
         this.slash(x,1.04,z,a*.96,b,yaw,c%2?.18:-.22,color)
         break
       }
-      case 'damage':p.burst(x,1,z,c?white:a>32?amber:0x9aeefa,c?17:9,3.6);break
+      case 'damage':
+        if(b===5&&!dx&&!dz)p.burst(x,.84,z,amber,3,1.4,.10)
+        else p.burst(x,1,z,c?white:a>32?amber:0x9aeefa,c?11:6,3.6,.135)
+        break
       case 'heal':case 'endure':this.ring(x,z,2.3,0x6bffa7);p.burst(x,1,z,0x68ff92,20,1.6,.3);break
       case 'shatter':case 'mark':this.ring(x,z,1.75,amber);p.burst(x,1.4,z,amber,22,4.4);break
-      case 'kill':p.burst(x,.78,z,id?0xffaf44:scarlet,39,4.2,.27,.39);break
-      case 'parry':this.ring(x,z,3.1,amber,.38);p.burst(x,1.34,z,white,46,6,.24);break
-      case 'block':case 'rebound':p.burst(x,1.34,z,amber,14,4,.19);break
+      case 'kill':p.burst(x,.78,z,id?0xffaf44:scarlet,25,4.2,.2,.39);break
+      // Put the flash at weapon contact, leaving the hero's silhouette clear.
+      case 'parry':this.ring(x,z,3.1,amber,.38);p.burst(x-dx*.56,1.25,z-dz*.56,amber,18,6,.145);break
+      case 'block':p.burst(x-dx*.56,1.25,z-dz*.56,amber,9,4,.13);break
+      case 'rebound':p.burst(x,1.34,z,amber,14,4,.19);break
       case 'dodge':case 'evade':p.burst(x,.4,z,blue,14,2.5,.23);break
       case 'echo':case 'phase':case 'spawn':this.ring(x,z,4,id?pink:blue,.65);p.burst(x,.7,z,id?pink:blue,24,4.7,.33);break
       case 'burst':{
@@ -318,13 +342,14 @@ export class Effects{
       case 'chain':{
         for(let i=0;i<38;i++){
           const t=i/37
-          p.add(x+(e.dx-x)*t,1+Math.random()*.28,z+(e.dz-z)*t,blue,.42,.28,0,0,0,0,4.2)
+          p.add(x+(e.dx-x)*t,1+this.rng()*.28,z+(e.dz-z)*t,blue,.42,.28,0,0,0,0,4.2)
         }break
       }
     }
   }
-  update(d,dt,role=0){
+  update(d,dt,role=0,options={}){
     this.t=d.time;this.count=0
+    this.field.update(d,dt,options.quality??1,options.motion!==false&&!this.quiet?.matches)
     for(const e of d.events)this.event(e)
     for(const f of d.foes){
       if(f.hp<=0)continue
@@ -346,7 +371,7 @@ export class Effects{
       }
       if(f.burn>0||f.slow>0||f.mark>0){
         const c=f.burn>0?amber:f.mark>0?pink:blue
-        this.sparks.add(f.x+Math.random()-.5,.4+Math.random(),f.z+Math.random()-.5,c,.27,.44,0,1.3,0)
+        this.sparks.add(f.x+this.rng()-.5,.4+this.rng(),f.z+this.rng()-.5,c,.27,.44,0,1.3,0)
       }
     }
     for(const a of d.zones){
@@ -399,22 +424,16 @@ export class Effects{
       }else this.sparks.add(s.x,1,s.z,c,s.r*2,.23,-s.dx,0,-s.dz,0,3.5)
     }
     for(let i=d.shots.length;i<this.shots.length;i++)this.shots[i].visible=false
-    this.ambient+=dt*39
-    while(this.ambient>=1){
-      this.ambient--
-      const r=this.rng
-      this.sparks.add((r()-.5)*30,r()*7,(r()-.5)*32,r()>.5?amber:this.palette.magic,.06+r()*.16,4,.3,.25+r()*.35,.18,.07,2.1)
-    }
     if(d.buff>0){
       const a=d.time*6.2,x=.61*Math.cos(a),z=.61*Math.sin(a)
       this.sparks.add(d.hero.x+x,.63,d.hero.z+z,colors[role],.18,.4,-z,1.2,x,0,2.6)
     }
-    if(d.ghost)this.sparks.add(d.ghost.x,.35+Math.random(),d.ghost.z,blue,.53,.5,0,.62,0)
+    if(d.ghost)this.sparks.add(d.ghost.x,.35+this.rng(),d.ghost.z,blue,.53,.5,0,.62,0)
     if(d.hero.action==='dodge')this.sparks.add(d.hero.x,.31,d.hero.z,blue,.9,.28,0,.22,0)
     this.sparks.update(dt)
   }
   dispose(){
-    this.root.removeFromParent();this.sparks.dispose();this.plane.dispose();this.bolt.dispose();this.arrow.dispose()
+    this.root.removeFromParent();this.field.dispose();this.sparks.dispose();this.plane.dispose();this.bolt.dispose();this.arrow.dispose()
     for(const r of this.ribbons.values())r.dispose()
     for(const m of this.curves)m.geometry.dispose()
     for(const m of [...this.curves,...this.rings,...this.marks,...this.shots])m.material.dispose()

@@ -35,11 +35,14 @@ window.measure=async ()=>{
     const {calls,triangles}=view.renderer.info.render
     const split=!!a.lightField&&quality===1
     const n=split?a.lightField.width*a.lightField.height:w*h
-    const shafts=a.hdr&&a.end.uniforms.shaft.value>.01
-    // Three downsampling filters, three five-tap soft filters, optional
-    // twelve-step shafts, one full-res scene input and any extra composite.
-    const reads=a.hdr?a.bloom.reduce((sum,b)=>sum+b.width*b.height*5,0)+n*(15+(shafts?12:0))+w*h*(1+Number(split)):0
-    results.push({depth,quality,w,h,calls,triangles,reads,shafts,hdr:a.hdr,
+    const u=a.end.uniforms,legacy=a.hdr&&u.shaft.value>.01
+    const steps=a.hdr&&u.volume.value>0?(split?a.gather:a.end).defines.STEPS:0
+    // Upper bound on post-process shader lookups. A foreground surface
+    // can stop scattering before the ray takes any samples.
+    const effects=15+(legacy?12:0)+(steps?1+2*steps:0)
+    const base=1+Number(split)+(split&&u.cinematic.value?4:0)
+    const reads=a.hdr?a.bloom.reduce((sum,b)=>sum+b.width*b.height*5,0)+n*effects+w*h*base:0
+    results.push({depth,quality,w,h,calls,triangles,reads,legacy,steps,hdr:a.hdr,
       pixels:view.canvas.toDataURL('image/png').split(',')[1]})
   }
   view.dispose()

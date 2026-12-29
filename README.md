@@ -1,6 +1,10 @@
 # Vesperfall · Echoes of the Crown
 
-**1.2.0 playtest** · A third-person action roguelite for desktop Chrome. Cross twelve chambers, challenge the three sovereigns and take your build into Endless or retire with the crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
+**1.3.0 · Moonlit** · A third-person action roguelite for desktop Chrome. Cross twelve chambers, challenge the three sovereigns and take your build into Endless or retire with the crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
+
+[Download for Mac](https://github.com/RollyPanda/vesperfall/releases/download/v1.3.0/Vesperfall-Mac.zip) · [Standalone HTML](https://github.com/RollyPanda/vesperfall/releases/download/v1.3.0/Vesperfall.html) · [Compare 1.2 and 1.3](https://github.com/RollyPanda/vesperfall/releases/download/v1.3.0/Vesperfall-Compare.html) · [Release notes](https://github.com/RollyPanda/vesperfall/releases/tag/v1.3.0)
+
+![A Warrior at the First Seal in Moonfall Cloister, captured on High](docs/moonfall.webp)
 
 ## Play on Mac
 
@@ -13,6 +17,10 @@ See [Mac help](MAC-HELP.txt) for launch troubleshooting.
 ### Graphics
 
 The detailed Three.js renderer is the default. Open **Options → Graphics**, leave **Compatibility graphics** off and set **Detail** to **High** for the full effects. **Balanced** starts with adaptive resolution. **Performance** keeps the same renderer with lighter effects. Scenery detail changes in the next chamber.
+
+**Moonlit** casts cool light across the stone and picks out the edge of armor against the darker chambers. In a fight, press **Esc → Options → Graphics → Preview in chamber**. Adjust **Brightness** or compare **Moonlit** with **Classic** while the encounter stays paused. Classic restores the previous lighting and keeps the new materials and scenery. The changes save automatically.
+
+**Light shafts** use the scene depth and shadows on Balanced and High when the device supports HDR rendering. Turn them off to lessen the glow from the windows. **Ambient motion** also controls the new leaves, sparks and drifting dust. See the [rendering notes](docs/lighting.md) for how the effects work.
 
 Compatibility graphics is a separate low-poly mode. The game can switch to it automatically if WebGL fails. Both modes use the same Rust combat and saves. If you see a WebGL warning, enable graphics acceleration in Chrome, relaunch the browser and check the setting again.
 
@@ -111,6 +119,10 @@ node tests/twilight.mjs
 QUALITY=2 node tests/offline-open.mjs
 node tests/release.mjs
 node tests/display.mjs
+node tests/lighting-menu.mjs
+node tests/shaft-occlusion.mjs
+node tests/lighting.mjs --gallery
+node tests/campaign.mjs --train
 for test in classes integration ways duel arts campaign menu audio-browser postfx field-check loadout
 do
   node "tests/$test.mjs" || exit 1
@@ -128,7 +140,7 @@ Browser tests use Playwright Core with an installed Chromium. Set `CHROME` to it
 - `web/game.js` coordinates combat, inventory and saves. `web/engine.js` decodes the WebAssembly snapshot. `web/descent.js` owns routes and rewards.
 - `web/classes.js` manages character switching, armor sets and class talents. `web/armory.js` manages equipment and shared skills. `web/maze.js` and `web/expedition.js` run the Hollow Ways. `web/echo.js` records and resolves lost combat signatures.
 - `web/character.js` builds the character sheet. `web/portrait.js` renders the equipped mesh via WebGL or the CPU fallback. `web/twilight.js` animates the painted frontispiece.
-- `web/view.js` drives Three.js, procedural rooms, articulated characters, effects and lighting. `web/low-view.js` and its supporting modules draw the same simulation on a 2D canvas when compatibility mode is active.
+- `web/view.js` drives Three.js, procedural rooms, articulated characters, effects and lighting. `web/atmosphere.js` coordinates light, shadows and post-processing. `web/low-view.js` and its supporting modules draw the same simulation on a 2D canvas when compatibility mode is active.
 - [Armory notes](docs/armory.md) and [audio notes](docs/audio.md) cover progression and sound.
 
 The cover, class portraits and equipment artwork are generated assets. The 3D models, rooms, animation and music are built in code. Licenses for Three.js, Cinzel and DM Sans are in `art/` and included in the standalone page.

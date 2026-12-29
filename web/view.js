@@ -55,7 +55,7 @@ export class GameView{
     this.room=room;this.look=look
     this.fx.clear(room)
     this.world=(room.maze?buildMaze:buildWorld)(room,{quality:this.options.quality})
-    this.scene.add(this.world.root);this.atmo.biome(room)
+    this.scene.add(this.world.root);this.atmo.biome(room,this.options,this.world.root)
     this.props=new Relics3D(this.scene,room)
     this.yaw=0;this.pitch=0;this.life=0;this.pain=0;this.shake=0
     this.eye=room.checkpoint?{...room.checkpoint}:{x:0,z:room.startZ};this.camDist=5
@@ -214,9 +214,12 @@ export class GameView{
     if(d.ghost)this.mesh(d.ghost,dt,t)
     else if(this.actors.has(99))this.drop(99)
     this.world.update(t,dt,this.camera,d.hero)
-    this.fx.update(d,dt,this.look.role||0)
+    this.fx.update(d,dt,this.look.role||0,this.options)
     this.props.update(d,t,stage,this.fx,this.camera.position)
-    this.atmo.draw(this.camera,d,t,this.pain,dt)
+    this.atmo.draw(this.camera,d,t,this.pain,dt,this.options)
+  }
+  redrawLight(d){
+    this.atmo.draw(this.camera,d,this.time,this.pain,0,this.options)
   }
   dispose(){
     this.clear();this.fx.dispose();this.atmo.dispose()

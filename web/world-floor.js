@@ -177,15 +177,18 @@ function paving(g){
     }
   }
 }
+export function dialRadius({rx,rz,boss,home}){
+  return Math.min(rx,rz)*(boss?.72:home?.46:.39)
+}
 function tracery(g){
-  const {p,rx,rz,boss,home,bronze,trim,light,rng}=g
+  const {p,rx,rz,bronze,trim,light,rng}=g
   const antique=mix(p.brass,p.soil,.4)
   const aged=mul(antique,1.3)
   const gild=mul(p.brass,1.8)
   const dark=mul(p.dark,.58), magic=mul(p.magic,.86)
   const plane=(r,a,y=.012)=>[Math.sin(a)*r,y,Math.cos(a)*r]
   // Large engraved sun clock, with broken gold fillets and glass accents.
-  const R=Math.min(rx,rz)*(boss?.72:home?.46:.39)
+  const R=dialRadius(g)
   const band=(r,w,b,c,k=88)=>b.disc(0,b===light?.021:.013,0,r,w,c,k)
   for(const [r,w,c,b] of [
     [R+.47,.045,aged,bronze],[R+.36,.025,aged,trim],[R+.1,.24,dark,trim],
@@ -257,51 +260,7 @@ function tracery(g){
     }
   }
 }
-function scatter(g){
-  const {p,rng,rx,rz,biome,trim,stone,foliage,light,high}=g
-  function drift(x,z,density,profile){
-    for(let i=0;i<density;i++){
-      const t=rng(0,TAU),r=profile*rng()**.52
-      const X=x+r*Math.cos(t),Z=z+r*Math.sin(t)
-      if(Math.abs(X)>=rx+.4||Math.abs(Z)>=rz+.4)continue
-      const b=rng()
-      if(b<.23&&Math.max(Math.abs(X)-rx,Math.abs(Z)-rz)>-1.1){
-        const w=rng(.04,.22)
-        stone.put(new Frame(X,0,Z,t)).box(0,-.035,0,w*1.4,w*.83,w,mul(p.trim,rng(.22,.68)),w*.96,w*.74,false)
-        stone.put(origin)
-      }else{
-        const w=rng(.026,.067),s=Math.sin(t)*w,c=Math.cos(t)*w,y=rng(.004,.02)
-        const hue=mix(p.leaf,p.bud,rng(.05,1))
-        const color=mul(hue,rng(.39,1.17))
-        const mat=biome===2?light:trim
-        mat.quad([X+s*1.9,y,Z+c*1.9],[X-c,y+w*.36,Z+s],[X-s*1.9,y,Z-c*1.9],[X+c,y+w*.42,Z-s],color)
-      }
-    }
-  }
-  for(let i=0;i<(high?62:35);i++){
-    const x=rng(-rx,rx),z=rng(-rz,rz)
-    if(i%4===0)drift(x,z,9,1.8)
-    else if(i%2===1)drift((i%4===1?1:-1)*(rx-.56),z,21,1.7)
-    else drift(x,(i%6===0?1:-1)*(rz-.56),20,1.7)
-  }
-  for(let i=0;i<(high?230:103);i++){
-    let x=rng(-rx,rx),z=rng(-rz,rz)
-    const sign=rng()<.5?-1:1
-    if(rng()<.62)x=sign*(rx+rng(-.8,.48))
-    else z=sign*(rz+rng(-.63,.48))
-    if(Math.abs(Math.abs(x)-5)<2&&z<-rz+2)continue
-    const h=rng(.08,biome===1?.66:.36), n=biome===1?10:6
-    for(let j=0;j<n;j++){
-      const a=rng(0,TAU),dx=Math.sin(a),dz=Math.cos(a),w=h*.12,H=h*rng(.41,1.16)
-      const X=x+dx*.088,Z=z+dz*.088
-      const stem=mul(p.dark,.76)
-      const tip=mul(mix(p.grass,p.bud,rng()*.43),rng(.47,1.18))
-      foliage.tri([X+dz*w,0,Z-dx*w],[X-dz*w,0,Z+dx*w],[X+dx*H*.55,H,Z+dz*H*.55],[stem,stem,tip],[[0,0],[1,0],[.5,.25]])
-    }
-  }
-}
 export function walkway(g){
   paving(g)
   tracery(g)
-  scatter(g)
 }

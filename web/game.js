@@ -47,6 +47,7 @@ export class Game{
       this.input.release()
       try{
         if(this.screen==='play'&&!this.stage.dead)this.panel('pause')
+        else if(this.screen==='lighting')this.back()
         prepareView(this,true)
         drawScene(this,0)
       }catch(error){
@@ -117,6 +118,7 @@ export class Game{
   resize(){
     this.view?.resize()
     this.ui.resize()
+    if(this.screen==='lighting')this.ui.reviewLight()
   }
   soundscape(){
     this.audio.scene({menu:!this.stage,paused:this.screen!=='play'&&!!this.stage,biome:this.room?.biome||0,

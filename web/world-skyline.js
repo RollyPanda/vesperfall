@@ -3,6 +3,7 @@
 import {TAU,Frame,origin,mul,mix,plus,lerp,clamp,color,random} from './world-masonry.js'
 import {ogive,glare,pennon} from './world-arcade.js'
 import {specialBay} from './world-bays.js'
+import {outskirts} from './world-outskirts.js'
 
 const pi=Math.PI,sides=[-1,1]
 function seal(g){
@@ -481,6 +482,7 @@ export function skyline(g){
   seal(g)
   northShrine(g)
   cloister(g)
+  outskirts(g)
   city(g)
   mountainBelt(g)
   oldTown(g)

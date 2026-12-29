@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {worldPalette} from './world.js'
+import {worldPalette} from './world-materials.js'
+import {lightingFor,chamberMap} from './light-rig.js'
+import {apertureMap,channel,projectAperture,rayVertex,shaftGLSL} from './shafts.js'
 
 export function createSky(){
   const mat=new T.ShaderMaterial({
@@ -105,10 +107,11 @@ const down=`varying vec2 tex;
     float intensity=dot(rgb,vec3(.3,.57,.13));
     gl_FragColor=vec4(min(vec3(8.),rgb)*mix(1.,smoothstep(.59,1.46,intensity),extract),1.);
   }`
-// Glow and shafts only read the downsampled light pyramid. Balanced
-// evaluates them at half width and height. Shading, filmic mapping,
+// Balanced gathers glow and depth-tested scattering at half resolution. It
+// keeps the original scene, filmic mapping,
 // damage cues and grain always run at full display resolution.
-const illumination=`uniform sampler2D blurA,blurB,blurC;
+const illumination=`${shaftGLSL}
+  uniform sampler2D blurA,blurB,blurC;
   uniform vec2 px,lightCenter;
   uniform float shaft;
   // Five taps approximate the wider footprint of the radiance pyramid.
@@ -126,6 +129,7 @@ const illumination=`uniform sampler2D blurA,blurB,blurC;
       for(int i=1;i<=12;i++) ray+=texture2D(blurB,tex+d*float(i)).rgb;
       bloom+=ray*(.016*shaft);
     }
+    if(volume>0.)bloom+=scattering()*(1./.35);
     return bloom;
   }`
 const gather=`varying vec2 tex;
@@ -133,9 +137,34 @@ const gather=`varying vec2 tex;
   void main(){gl_FragColor=vec4(lighting(),1.);}`
 const compose=`varying vec2 tex;
   uniform sampler2D colorTex;
-  uniform float time,hit,low;
+  uniform float time,hit,low,cinematic,exposure;
+  uniform vec3 shadowTint,lightTint;
+  // Tonal split before ACES keeps the bright range available for fire,
+  // reflective metal and attack cues. The DOM interface is never graded.
+  vec3 grade(vec3 c){
+    float y=dot(c,vec3(.2126,.7152,.0722));
+    float mids=smoothstep(.016,.19,y);
+    vec3 tint=mix(shadowTint,lightTint,mids);
+    float signal=smoothstep(.54,1.85,max(c.r,max(c.g,c.b)));
+    vec3 film=mix(vec3(y),c,.89+.15*mids);
+    film*=tint*(.94+.10*mids);
+    return max(vec3(0.),mix(film,c,signal*.88));
+  }
   #ifdef LIGHT_FIELD
     uniform sampler2D glowTex;
+    uniform vec2 px;
+    // Blend isolated high-contrast pixels at the native scene resolution.
+    // Reject coherent edges so the weapon and floor markings stay sharp.
+    vec3 subpixel(vec3 c){
+      vec3 lx=texture2D(colorTex,tex-vec2(px.x,0.)).rgb;
+      vec3 rx=texture2D(colorTex,tex+vec2(px.x,0.)).rgb;
+      vec3 ly=texture2D(colorTex,tex-vec2(0.,px.y)).rgb;
+      vec3 ry=texture2D(colorTex,tex+vec2(0.,px.y)).rgb;
+      vec3 w=vec3(.27,.61,.12),mean=(lx+rx+ly+ry)*.25;
+      float delta=abs(dot(c-mean,w)),gradient=abs(dot(lx-rx,w))+abs(dot(ly-ry,w));
+      float mixIn=.39*smoothstep(.031,.29,delta/(.14+dot(mean,w)))*delta/(delta+.52*gradient+.0001);
+      return mix(c,min(mean,c*1.92+.095),mixIn);
+    }
   #else
     ${illumination}
   #endif
@@ -144,11 +173,13 @@ const compose=`varying vec2 tex;
     vec2 delta=(tex-.5)*vec2(.91,1.1);
     float vig=dot(delta,delta);
     #ifdef LIGHT_FIELD
+      if(cinematic>.5)hdr=subpixel(hdr);
       vec3 bloom=texture2D(glowTex,tex).rgb;
     #else
       vec3 bloom=lighting();
     #endif
     hdr+=bloom*.35;
+    if(cinematic>.5)hdr=grade(hdr)*exposure;
     hdr*=1.05-smoothstep(.04,.54,vig)*.42;
     hdr+=vec3(1.5,.029,.007)*max(0.,vig-.035)*(hit*2.7+low*(.58+.18*sin(time*4.)));
     gl_FragColor=vec4(hdr,1.);
@@ -162,6 +193,10 @@ export class Atmosphere{
   constructor(renderer,scene){
     this.r=renderer;this.scene=scene
     this.sky=createSky()
+    this.maps=new Map()
+    this.masks=new Map()
+    this.quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+    this.weatherTime=0
     this.light=new T.DirectionalLight(0xffffff,2.18)
     this.light.position.set(8,16,5)
     this.rim=new T.DirectionalLight(0xd5e6ff,1.04)
@@ -180,12 +215,18 @@ export class Atmosphere{
     this.plane=new T.PlaneGeometry(2,2)
     this.blur=new T.ShaderMaterial({uniforms:{src:{value:null},extract:{value:1},stepUV:{value:new T.Vector2()}},
       vertexShader:vertex,fragmentShader:down,depthTest:false,depthWrite:false})
-    this.end=new T.ShaderMaterial({uniforms:{colorTex:{value:null},blurA:{value:null},blurB:{value:null},blurC:{value:null},
+    this.end=new T.ShaderMaterial({defines:{STEPS:12},uniforms:{
+      sceneZ:{value:null},lightZ:{value:null},openings:{value:null},sunSpace:{value:this.light.shadow.matrix},
+      beamAxis:{value:new T.Vector4()},viewAxes:{value:new T.Matrix3()},slope:{value:new T.Vector2()},
+      planes:{value:new T.Vector2()},eye:{value:new T.Vector3()},fromLight:{value:new T.Vector3()},
+      shaftTint:{value:new T.Color()},shadowTint:{value:new T.Vector3()},lightTint:{value:new T.Vector3()},
+      exposure:{value:1},cinematic:{value:0},drift:{value:0},volume:{value:0},
+      colorTex:{value:null},blurA:{value:null},blurB:{value:null},blurC:{value:null},
       lightCenter:{value:new T.Vector2()},px:{value:new T.Vector2()},time:{value:0},hit:{value:0},low:{value:0},shaft:{value:0}},
-      vertexShader:vertex,fragmentShader:compose,depthTest:false,depthWrite:false})
+      vertexShader:rayVertex,fragmentShader:compose,depthTest:false,depthWrite:false})
     const shared=this.end.uniforms
     shared.glowTex={value:null}
-    this.gather=new T.ShaderMaterial({uniforms:shared,vertexShader:vertex,
+    this.gather=new T.ShaderMaterial({uniforms:shared,defines:{STEPS:7},vertexShader:rayVertex,
       fragmentShader:gather,depthTest:false,depthWrite:false})
     this.balanced=new T.ShaderMaterial({uniforms:shared,defines:{LIGHT_FIELD:1},
       vertexShader:vertex,fragmentShader:compose,depthTest:false,depthWrite:false})
@@ -193,39 +234,63 @@ export class Atmosphere{
     this.mesh.frustumCulled=false
     this.cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
     this.sun=new T.Vector3();this.tmp=new T.Vector3()
-    this.rays=0;this.bloom=[]
+    this.bloom=[]
   }
-  biome(room){
-    const p=worldPalette(room.biome)
-    this.scene.background=new T.Color(p.fog)
-    this.scene.fog=new T.FogExp2(p.fog,.019)
-    this.sky.biome(room.biome)
-    this.light.color.set(p.key)
-    this.rim.color.set(p.rim)
-    this.fill.color.set(p.hemi);this.fill.groundColor.set(p.ground)
-    this.interior=!!room.interior
-    this.light.intensity=this.interior?1.18:1.84
-    this.rim.intensity=this.interior?1.21:1.32
-    this.fill.intensity=this.interior?.78:.9
-    this.scene.environmentIntensity=this.interior?.14:.23
-    if(this.interior){
-      this.light.position.set(6,14,-8)
-      this.rim.position.set(-5,5,6)
-      this.scene.fog.color.set(0x14182b)
-      this.scene.fog.density=.021
-      this.sun.set(0,8.2,-room.rz-2.9)
-    }else{
-      this.light.position.set(8,16,5)
-      this.rim.position.set(-4,6,-9)
-      this.sun.set(0,room.boss?10.92:9.61,-room.rz-9.74)
-      if(room.maze){
-        this.sky.biome(0)
-        this.scene.fog.color.set(0x293247);this.scene.fog.density=.018
-        this.sun.set(0,13.6,-37)
-        this.light.color.set(0xc6dbff);this.rim.color.set(0x72beff)
-        this.fill.color.set(0x9cabd0);this.fill.groundColor.set(0x4c374e)
-      }
+  biome(room,options={},root){
+    this.room=room
+    if(root)projectAperture(root,this.end.uniforms)
+    this.relight(options)
+  }
+  relight(options){
+    const room=this.room
+    if(!room)return
+    const rig=this.rig=lightingFor(room,options.lighting==='classic')
+    this.interior=rig.interior
+    this.scene.background=new T.Color(rig.fog)
+    this.scene.fog=new T.FogExp2(rig.fog,rig.density)
+    this.sky.biome(rig.region)
+    if(!rig.classic)this.sky.sphere.material.uniforms.horizon.value.set(rig.fog)
+    this.light.color.set(rig.key)
+    this.light.position.set(...rig.keyAt)
+    this.rim.color.set(rig.rim)
+    this.rim.position.set(...rig.rimAt)
+    this.fill.color.set(rig.sky);this.fill.groundColor.set(rig.ground)
+    this.light.intensity=rig.powers[0];this.rim.intensity=rig.powers[1];this.fill.intensity=rig.powers[2]
+    if(rig.maze)this.sun.set(0,13.6,-37)
+    else if(rig.interior)this.sun.set(0,8.2,-room.rz-2.9)
+    else this.sun.set(0,room.boss?10.92:9.61,-room.rz-9.74)
+    const u=this.end.uniforms
+    u.beamAxis.value.copy(channel(rig,room))
+    u.fromLight.value.copy(this.light.position).normalize()
+    u.shaftTint.value.set(rig.shaftTint)
+    u.shadowTint.value.fromArray(rig.shadows)
+    u.lightTint.value.fromArray(rig.lights)
+    u.exposure.value=rig.strength
+    u.cinematic.value=rig.classic?0:1
+    this.environment()
+  }
+  environment(){
+    const rig=this.rig
+    if(!rig||!this.hdr){
+      this.scene.environment=null
+      this.end.uniforms.volume.value=0
+      return
     }
+    // Reuse the courtyard and crypt when alternating between them. Eviction
+    // disposes the texture, including its Three.js prefiltered radiance map.
+    let source=this.maps.get(rig.id)
+    if(!source)source=rig.classic?reflectionMap():chamberMap(rig)
+    this.maps.delete(rig.id)
+    this.maps.set(rig.id,source)
+    if(this.maps.size>2){
+      const oldest=this.maps.keys().next().value
+      this.maps.get(oldest).dispose()
+      this.maps.delete(oldest)
+    }
+    this.scene.environment=source
+    this.scene.environmentIntensity=rig.reflection
+    if(!rig.classic&&!this.masks.has(rig.interior))this.masks.set(rig.interior,apertureMap(rig.interior))
+    this.end.uniforms.openings.value=this.masks.get(rig.interior)??null
   }
   size(w,h,quality){
     this.quality=quality
@@ -235,9 +300,7 @@ export class Atmosphere{
     if(shadow.mapSize.x!==size){shadow.map?.dispose();shadow.map=null;shadow.mapSize.set(size,size)}
     this.r.shadowMap.enabled=quality>0
     this.light.castShadow=quality>0
-    if(quality>0&&this.ext&&!this.env)this.env=reflectionMap()
-    this.scene.environment=quality>0&&this.env?this.env:null
-    this.scene.environmentIntensity=this.interior?.14:.23
+    this.environment()
     if(!this.hdr||quality!==1){
       this.lightField?.dispose();this.lightField=null
       this.end.uniforms.glowTex.value=null
@@ -246,7 +309,7 @@ export class Atmosphere{
       this.main?.dispose();this.main=null
       for(const target of this.bloom)target.dispose()
       this.bloom=[]
-      for(const name of ['colorTex','blurA','blurB','blurC'])this.end.uniforms[name].value=null
+      for(const name of ['colorTex','blurA','blurB','blurC','sceneZ','lightZ'])this.end.uniforms[name].value=null
       return
     }
     if(quality===1){
@@ -255,7 +318,7 @@ export class Atmosphere{
       this.end.uniforms.glowTex.value=this.lightField.texture
     }
     if(!this.main){
-      this.main=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:true})
+      this.main=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:true,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})
       this.bloom=[0,1,2].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}))
     }
     const samples=quality===2?Math.min(4,this.r.capabilities.maxSamples):0
@@ -263,15 +326,25 @@ export class Atmosphere{
     this.main.setSize(w,h)
     for(const [i,target] of this.bloom.entries())target.setSize(Math.max(1,w>>(i+1)),Math.max(1,h>>(i+1)))
     const u=this.end.uniforms
-    u.colorTex.value=this.main.texture
+    u.colorTex.value=this.main.texture;u.sceneZ.value=this.main.depthTexture
     u.blurA.value=this.bloom[0].texture;u.blurB.value=this.bloom[1].texture;u.blurC.value=this.bloom[2].texture
     u.px.value.set(1/w,1/h)
   }
-  draw(cam,d,t,pain,dt){
-    const b=d.hero
-    this.sky.update(t,cam.position)
-    this.lantern.position.set(b.x-.75,b.y+2.7,b.z+1.7)
-    this.lantern.intensity=(this.interior?5.9:4.6)+Math.sin(t*4)*.15
+  draw(cam,d,t,pain,dt,options={}){
+    const b=d.hero,c=this.end.uniforms
+    if((options.lighting==='classic')!==this.rig.classic)this.relight(options)
+    const rig=this.rig
+    if(options.motion!==false&&!this.quiet?.matches)this.weatherTime=t
+    this.sky.update(this.weatherTime,cam.position)
+    if(rig.classic)this.lantern.position.set(b.x-.75,b.y+2.7,b.z+1.7)
+    else{
+      // Keep a warm fill on the camera side of the hero while orbiting.
+      const m=cam.matrixWorld.elements
+      this.lantern.position.set(b.x-.77*m[0]+1.35*m[8],b.y+2.58,b.z-.77*m[2]+1.35*m[10])
+    }
+    this.lantern.intensity=rig.lantern+Math.sin(this.weatherTime*4)*.15
+    this.r.toneMappingExposure=(options.exposure??1)*(this.hdr?1:rig.strength)
+    c.volume.value=this.hdr&&!rig.classic&&options.shafts!==false?(rig.interior?.012:rig.maze?.006:.013):0
     this.flare.intensity=Math.max(0,this.flare.intensity-dt*70)
     const r=this.r
     if(!this.hdr){r.render(this.scene,cam);return}
@@ -291,10 +364,16 @@ export class Atmosphere{
       from=target
     }
     const pt=this.tmp.copy(this.sun).project(cam)
-    const c=this.end.uniforms
-    c.time.value=t;c.hit.value=pain;c.low.value=Math.max(0,1-b.hp/b.max*3)
+    c.eye.value.copy(cam.position)
+    c.viewAxes.value.setFromMatrix4(cam.matrixWorld)
+    c.slope.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5])
+    c.planes.value.set(cam.near,cam.far)
+    c.lightZ.value=this.light.shadow.map?.texture??null
+    if(!c.lightZ.value)c.volume.value=0
+    c.drift.value=this.weatherTime*.48
+    c.time.value=this.weatherTime;c.hit.value=pain;c.low.value=Math.max(0,1-b.hp/b.max*3)
     c.lightCenter.value.set(.5+.5*pt.x,.5+.5*pt.y)
-    c.shaft.value=pt.z<1?Math.max(0,1-Math.abs(pt.x))*.9:0
+    c.shaft.value=rig.classic&&pt.z<1?Math.max(0,1-Math.abs(pt.x))*.9:0
     if(this.lightField){
       r.setRenderTarget(this.lightField)
       this.mesh.material=this.gather
@@ -309,6 +388,8 @@ export class Atmosphere{
     this.main?.dispose();for(const b of this.bloom)b.dispose()
     this.sky.dispose();this.light.shadow.dispose();this.plane.dispose();this.blur.dispose();this.end.dispose()
     this.gather.dispose();this.balanced.dispose();this.lightField?.dispose()
-    this.env?.dispose()
+    this.scene.environment=null
+    for(const map of [...this.maps.values(),...this.masks.values()])map.dispose()
+    this.maps.clear();this.masks.clear()
   }
 }

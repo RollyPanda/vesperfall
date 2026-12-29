@@ -124,6 +124,35 @@ body.motion .welcome{animation:awake .67s var(--ease)}
 .setting b{flex:1}
 .setting output{min-width:3.25rem;text-align:right;color:var(--gold);font-weight:600}
 .setting input{width:45%;accent-color:#e6bc77;cursor:pointer}
+.graphics-options .setting{min-height:2.72rem;padding:.51rem 0}
+.graphics-options p{font-size:.89rem;line-height:1.38;margin-bottom:.6rem}
+.lighting-note{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.68rem}
+.lighting-note .btn{flex-shrink:0}
+.lighting-note p{margin:0}
+.light-preview{width:min(960px,95vw);align-self:flex-end;border:1px solid #cdaf6c99;border-radius:4px;
+  background:linear-gradient(115deg,#102132f7,#070e18f5);box-shadow:0 10px 50px #0308138a,inset 0 0 0 3px #0c121b,inset 0 0 0 4px #caac6736;
+  padding:.8rem 1.45rem .6rem;max-height:70vh;overflow:auto}
+.light-preview header,.light-preview header>div,.light-controls{display:flex;align-items:center;gap:1.25rem}
+.light-preview header{justify-content:space-between;padding-bottom:.55rem;border-bottom:1px solid var(--line)}
+.light-preview header strong{font:700 1.08rem var(--title);color:var(--bright)}
+.light-controls{padding-top:.3rem;justify-content:space-between;column-gap:2rem}
+.light-controls .setting{gap:.72rem;padding:.44rem 0;min-height:2.6rem}
+.light-controls .setting+.setting{border-top:0}
+.light-controls label.setting{flex:1}
+.light-controls input{width:52%;min-width:7rem}
+.light-controls .selects .btn{padding:.43rem .72rem;min-height:2.25rem}
+@media(max-width:945px){
+  .light-controls,.light-preview header>div{gap:.72rem}
+  .light-preview{padding:.72rem 1rem .5rem}
+  .light-controls .setting{gap:.5rem;flex-wrap:nowrap}
+  .light-controls input{max-width:16vw}
+}
+@media(max-width:800px){
+  .light-controls,.lighting-note{flex-wrap:wrap;row-gap:0}
+  .light-controls label.setting{flex-basis:45%}
+  .light-controls .setting>input{max-width:28vw}
+  .light-preview header .label{display:none}
+}
 .selects{border:1px solid #d8be8c44}
 .selects .btn{min-height:2.55rem}
 .switch{width:3.05rem;height:1.67rem;border-radius:2rem;border:1px solid var(--line);background:#202939;justify-content:flex-start;padding:.22rem}

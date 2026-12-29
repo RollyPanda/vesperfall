@@ -5,6 +5,7 @@ import {Batch,origin,random,clamp,mul,plus} from './world-masonry.js'
 import {paletteMaterials,linearPalette,staticTint} from './world-materials.js'
 import {arcade,sconceSites} from './world-arcade.js'
 import {walkway} from './world-floor.js'
+import {scatter} from './world-scatter.js'
 import {skyline} from './world-skyline.js'
 import {gardens} from './world-gardens.js'
 import {undercroft} from './world-undercroft.js'
@@ -63,6 +64,7 @@ export function buildWorld(room={},opts={}){
     generate(g,paint)
   }
   const relics=aftermath(g)
+  if(!room.interior)scatter(g,relics)
   weatherFloor(g,paint.materials.floor,relics)
   const root=new THREE.Group()
   root.name='Vesperfall / precinct '+biome

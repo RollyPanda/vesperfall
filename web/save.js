@@ -37,6 +37,9 @@ export function validSave(s){
     }else if(role!==0)return false
     if(o.guide!==undefined&&!bool(o.guide))return false
     if(o.software!==undefined&&!bool(o.software))return false
+    if(o.shafts!==undefined&&!bool(o.shafts))return false
+    if(o.lighting!==undefined&&!['moonlit','classic'].includes(o.lighting))return false
+    if(o.exposure!==undefined&&!ok(o.exposure,.7,1.5))return false
     if(!ok(o.music,0,1)||!ok(o.sound,0,1)||!ints(o.quality,0,2)||!ints(o.dye,0,DYES.length-1)
       ||!ok(o.shake,0,1)||!ok(o.fov,50,85)||!ok(o.sensitivity,0.1,4)||!mode(o.mode)
       ||!['muted','numbers','tips','motion','invert'].every(k=>bool(o[k])))return false

@@ -1,4 +1,4 @@
-VESPERFALL   /   ECHOES OF THE CROWN                          1.2
+VESPERFALL   /   ECHOES OF THE CROWN                          1.3
 
 Play on Mac
 
@@ -23,6 +23,11 @@ The detailed 3D renderer starts on Balanced. For the full effects, choose
 Options > Graphics > Detail > High with Compatibility graphics off. Some
 scenery changes apply in the next chamber. Performance keeps the detailed
 renderer with lighter effects.
+
+To tune the light while playing, pause with Esc and choose Options >
+Graphics > Preview in chamber. Switch between Moonlit and Classic or
+adjust Brightness. The fight stays paused until you resume. Light shafts
+are available with Moonlit on Balanced and High when supported.
 
 Compatibility graphics uses simpler low-poly models. This mode can also
 start automatically if WebGL fails. If you see a WebGL warning in Options,

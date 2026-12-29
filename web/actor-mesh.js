@@ -2,6 +2,7 @@
 // Every ornament, weapon and cloth panel is baked into the same skinned mesh.
 // No material groups: one submission per visible character and shadow pass.
 import * as T from 'three'
+import {actorSurface} from './actor-surface.js'
 
 export const add = (a,b) => [a[0]+b[0],a[1]+b[1],a[2]+b[2]]
 export const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]]
@@ -208,33 +209,62 @@ export class Workshop {
 // Per-vertex PBR values keep cloth and jewels in the same draw. A restrained
 // studio reflection keeps the cool edge of the plate readable in dark rooms.
 function varnish(shader){
-  shader.vertexShader='attribute vec3 aSurface; varying vec3 vPlate, vWorkshop;\n'+shader.vertexShader
-    .replace('#include <color_vertex>','#include <color_vertex>\nvPlate = aSurface * vec3(1.0,1.0,4.0); vWorkshop = position;')
-  shader.fragmentShader='varying vec3 vPlate, vWorkshop;\n'+shader.fragmentShader
+  shader.uniforms.forgeMap={value:actorSurface(this)}
+  const varyings='varying vec3 vPlate,vWorkshop,vBindNormal;\n'
+  shader.vertexShader='attribute vec3 aSurface;\n'+varyings+shader.vertexShader
+    .replace('#include <color_vertex>','#include <color_vertex>\nvPlate=aSurface*vec3(1.,1.,4.); vWorkshop=position; vBindNormal=abs(normal);')
+  shader.fragmentShader='uniform sampler2D forgeMap;\n'+varyings+shader.fragmentShader
     .replace('#include <roughnessmap_fragment>',`
-      // Brush marks use rest-space coordinates. Fade the fine weave under
-      // minification to prevent aliasing on distant sentries.
-      float warp = dot(vWorkshop, vec3(73.7,121.6,-54.1));
-      float weft = dot(vWorkshop, vec3(164.2,-92.3,103.6));
-      float thread = 1.0 - smoothstep(.9,2.4,max(fwidth(warp),fwidth(weft)));
-      float grain = sin(warp+sin(weft*.47))*sin(weft)*thread;
-      float roughnessFactor = clamp(vPlate.x+.059*grain,.17,.98);
-      diffuseColor.rgb *= 1.0 + grain * .084;
+      // The skinned mesh has no UV seams. Triplanar weights and coordinates
+      // come from the bind pose, keeping the same nick on a moving blade.
+      vec3 axes=vBindNormal*vBindNormal;
+      axes*=axes;
+      axes/=max(.001,axes.x+axes.y+axes.z);
+      vec3 tile=vWorkshop*1.91;
+      vec4 side=texture2D(forgeMap,tile.zy)*2.-1.;
+      vec4 top=texture2D(forgeMap,tile.xz)*2.-1.;
+      vec4 front=texture2D(forgeMap,tile.xy)*2.-1.;
+      vec2 marks=side.ba*axes.x+top.ba*axes.y+front.ba*axes.z;
+      float steel=smoothstep(.23,.48,vPlate.y);
+      float woven=smoothstep(.49,.78,vPlate.x);
+      float polish=steel*marks.x;
+      float thread=woven*marks.y;
+      float roughnessFactor=clamp(vPlate.x-.19*polish+.11*thread,.19,.98);
+      diffuseColor.rgb*=1.+.35*polish+.26*thread;
     `)
-    .replace('#include <metalnessmap_fragment>','float metalnessFactor = vPlate.y;')
+    .replace('#include <metalnessmap_fragment>',`
+      float metalnessFactor=clamp(vPlate.y+.14*polish,0.,1.);
+    `)
+    .replace('#include <normal_fragment_maps>',`
+      // Project the metal relief into the deformed surface's tangent plane.
+      // Limit slope at grazing angles and on strongly stretched skin.
+      vec3 slope=vec3(0.,side.g,side.r)*axes.x+vec3(top.r,0.,top.g)*axes.y+
+                 vec3(front.r,front.g,0.)*axes.z;
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 rx=cross(dy,normal),ry=cross(normal,dx);
+      vec3 tilt=(rx*dot(dFdx(vWorkshop),slope)+ry*dot(dFdy(vWorkshop),slope)) /
+                max(1.e-8,abs(dot(dx,rx)));
+      normal=normalize(normal+tilt*(.13*steel*inversesqrt(1.+dot(tilt,tilt))));
+    `)
     .replace('#include <opaque_fragment>',`
-      vec3 plateEye = normalize(vViewPosition);
+      vec3 plateEye = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
       float rim = 1.0 - abs(dot(normal, plateEye));
       vec3 refl = reflect(-plateEye,normal);
-      float angle = refl.y + .21*refl.x + grain*.035;
+      float angle = refl.y + .21*refl.x;
       float sheet = smoothstep(.04,.33,angle) * (1.0-smoothstep(.36,.69,angle));
       float strip = smoothstep(.81,.96,abs(refl.x)) * smoothstep(-.74,.15,angle);
       float edge = rim*rim;
       vec3 pale = vec3(.34,.65,1.0);
       vec3 temper = mix(vec3(.35,.36,.49),vec3(1.0,.79,.53),max(0.0,refl.x));
       outgoingLight += diffuseColor.rgb * (vPlate.z+.121);
-      outgoingLight += (diffuseColor.rgb+.079) * sheet * vPlate.y * .97;
-      outgoingLight += temper * strip * (.078+vPlate.y*.71);
+      #ifdef USE_ENVMAP
+        // Let the chamber's actual environment supply most of the highlights.
+        float studio=.53;
+      #else
+        float studio=1.;
+      #endif
+      outgoingLight += (diffuseColor.rgb+.079) * sheet * vPlate.y * .97 * studio;
+      outgoingLight += temper * strip * (.078+vPlate.y*.71) * studio;
       outgoingLight += (pale + diffuseColor.rgb) * edge * (.059+.31*vPlate.y);
       outgoingLight += diffuseColor.rgb * edge * smoothstep(.54,.92,vPlate.x) * .42;
       #include <opaque_fragment>

@@ -1,6 +1,8 @@
-# Vesperfall 1.2.0 combat playtest
+# Vesperfall 1.3.0 playtest
 
-## Reproduce the comparison
+The 1.3 graphics release uses the same Rust combat module as 1.2. The historical balance observations below still refer to that original run. For the rendering checks, see [Moonlit lighting](lighting.md).
+
+## Reproduce the combat comparison
 
 Run from the project root with Node 22.15+ and Rust’s `wasm32-unknown-unknown` target installed. The recorded release WebAssembly SHA-256 starts with `d04133ffc2ef`.
 
@@ -67,7 +69,7 @@ See the [verification commands](../README.md#verify) for the full sequence. The 
 - `tests/offline-open.mjs` extracts the Mac ZIP, launches the game, exports a profile, closes Chromium and reopens the character. Set `QUALITY=2` for High. Use `--file` only in a browser environment that allows local files.
 - `tests/display.mjs` compares encounter state when switching graphics modes and losing WebGL during a run.
 - `node tests/character.mjs` operates the release UI to test turning the hero, gear changes, refunds, saved points, inactive classes, dye and representative laptop window sizes. Run with `NO_GL=1` for the software studio. The portrait and twilight tests also check ambient motion, reduced motion and renderer fallback.
-- `node tests/upgrade.mjs path/to/old/Vesperfall.html 1.0` creates a character with the original 1.0 page and reloads the same origin with the 1.2 release. Repeat with the 1.1 page and `1.1` as the last argument. A checkout with history can extract the old page with `git show v1.0.0:dist/Vesperfall.html > tests/output/vesperfall-1.0.html` after creating the output directory.
+- `node tests/upgrade.mjs path/to/old/Vesperfall.html 1.0` creates a character with the original 1.0 page and reloads the same origin with the 1.3 release. Repeat with the 1.1 or 1.2 page and its version as the last argument. The 1.2 case also trains Strength and Speed before upgrading. A checkout with history can extract the old page with `git show v1.0.0:dist/Vesperfall.html > tests/output/vesperfall-1.0.html` after creating the output directory.
 - `tests/classes.mjs` checks intentional misses, manual hits and a camera-directed leap. `tests/field-check.mjs` checks camera collision, danger indicators and a class-specific Echo.
 - `node tests/campaign.mjs` plays through the twelve chambers with a fixed clock. `NO_GL=1` selects a browser with WebGL disabled to test the fallback.
 - `node tests/campaign.mjs --train` spends the initial two points and every earned rank through the Character menu. It checks the lock on changes during combat, compares the hero's health and stats before and after each purchase, and reloads each level reward before choosing a relic. The run must retain all seven attributes into Endless. Without this flag the Warrior leaves skill points unspent.

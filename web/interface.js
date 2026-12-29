@@ -43,6 +43,7 @@ export class Interface {
       if(!b.dataset.opt)return
       const val=Number(b.value)
       g.setOption(b.dataset.opt,val)
+      if(g.screen==='lighting')this.reviewLight()
       const mult=b.max==='1'?100:1
       b.nextElementSibling.textContent=Number((mult*val).toFixed(2))+(mult===100?'%':b.dataset.opt==='fov'?'°':'×')
     })
@@ -96,6 +97,18 @@ export class Interface {
       this.live.draw(this.g.data,this.g.stage,0)
     }
     if(screen==='loading'||screen==='title')this.toast.replaceChildren()
+    if(screen==='lighting')this.reviewLight()
+  }
+  reviewLight(){
+    // Coalesce slider changes and redraw the frozen scene. Do not replay
+    // the current frame's impacts or step the simulation while paused.
+    if(this.lightFrame)return
+    this.lightFrame=requestAnimationFrame(()=>{
+      this.lightFrame=null
+      const g=this.g
+      if(g.screen!=='lighting'||!g.stage||g.view?.software)return
+      g.view.redrawLight(g.data)
+    })
   }
   refresh(){
     const panel=this.root.querySelector('.panel-inner'),scroll=panel?.scrollTop||0
@@ -146,6 +159,7 @@ export class Interface {
       case 'spar':g.practice(id,p.ascended??g.hall?.ascended??false,p.role??C.roleOf(g.kit));break
       case 'practice':case 'armory':case 'options':case 'journal':case 'help':
       case 'map':case 'custom':case 'credits':g.panel(a);break
+      case 'lighting':if(g.stage&&!g.view.software)g.panel('lighting');break
       case 'page':p.page=id;this.refresh();break
       case 'after-armory':g.title();g.panel('armory');break
       case 'resume':g.resume();break
@@ -165,7 +179,7 @@ export class Interface {
       case 'launch':case 'daily':g.newRun({oaths:p.oaths,daily:a==='daily'});break
       case 'mute':g.setOption('muted',!g.save.settings.muted);this.refresh();break
       case 'choose':g.setOption(id,id==='quality'?+k:k);this.refresh();break
-      case 'toggle':g.setOption(id,!(g.save.settings[id]??(id==='guide')));this.refresh();break
+      case 'toggle':g.setOption(id,!(g.save.settings[id]??(id==='guide'||id==='shafts')));this.refresh();break
       case 'test-audio':g.audio.sfx('chime',2);break
       case 'export':g.vault.download(g.save);break
       case 'import':$('#import-file').click();break

@@ -5,9 +5,9 @@ import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {decode} from '../web/save.js'
 
-assert.ok(process.argv[2],'Pass the path to a Vesperfall 1.0 or 1.1 standalone HTML file')
+assert.ok(process.argv[2],'Pass the path to a Vesperfall 1.0, 1.1 or 1.2 standalone HTML file')
 const version=process.argv[3]??'1.0'
-assert.ok(['1.0','1.1'].includes(version))
+assert.ok(['1.0','1.1','1.2'].includes(version))
 let html=await readFile(process.argv[2])
 const release=await readFile('dist/Vesperfall.html')
 assert.notDeepEqual(html,release)
@@ -45,6 +45,12 @@ try{
   await pick('armtab:talents')
   await pick('learn:anvil')
   await page.keyboard.press('Escape')
+  if(version==='1.2'){
+    await pick('character')
+    await pick('invest:speed')
+    await pick('invest:strength')
+    await page.keyboard.press('Escape')
+  }
   await pick('begin')
   await pause(version==='1.0'?2:3)
   const old=await backup()
@@ -57,7 +63,7 @@ try{
   await page.locator('[data-act="continue"]').waitFor()
   assert.match(await page.locator('.current-role').textContent(),/Warrior/)
   await pick('character')
-  assert.match(await page.locator('.points-available').textContent(),/2 skill points/)
+  assert.match(await page.locator('.points-available').textContent(),version==='1.2'?/0 skill points/:/2 skill points/)
   await page.keyboard.press('Escape')
   await pick('continue')
   await pause(3)
@@ -69,7 +75,7 @@ try{
   assert.deepEqual(current.book.mastery,old.book.mastery)
   assert.equal(current.settings.quality,old.settings.quality)
   assert.deepEqual(errors,[])
-  console.log('PASS actual '+version+' to 1.2 upgrade with matching equipment, talent, mastery, graphics and active dungeon')
+  console.log('PASS actual '+version+' to 1.3 upgrade with matching equipment, talent, mastery, graphics and active dungeon')
 }finally{
   await browser.close()
 }

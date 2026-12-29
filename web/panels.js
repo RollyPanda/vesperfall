@@ -33,7 +33,7 @@ function title(g){
     <div class="home-foot"><div class="row">
       ${small('options','settings','Options') + small('mute',g.save.settings.muted?'mute':'sound','Toggle sound') + small('help','help','How to play')}
       <span>${g.vault.warning?'Manual saves only':b.heirloom&&!r?'Inherited · '+D.relic(b.heirloom).name:b.rooms?'Level '+a.level+'   ·   '+b.rooms+' chambers cleared':'Local save'}</span></div>
-      <div class="row"><span class="home-ver">v1.2</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
+      <div class="row"><span class="home-ver">v1.3</span>${small('fullscreen','screen','Toggle full screen')}</div></div>`
 }
 function pause(g){
   const s=g.save
@@ -47,12 +47,20 @@ function pause(g){
     ${button('title','Return to title','back')}
     <p class="dim">${g.dueling?'Return to the title to restart this duel later.':g.training?'Practice has no cost.':inMaze(s.run)?'Your last maze checkpoint is saved.':s.run?.claimed?'Rewards are saved.':'Your checkpoint is the entrance of this chamber.'}</p></div>`,'slim','resume')
 }
-function settings(g,p){
-  const s=g.save.settings
+function settings(g,p,preview=false){
+  const s={lighting:'moonlit',exposure:1,shafts:true,...g.save.settings}
+  const detailed=!s.software&&!g.graphicsFailed
   const tabs=[['general','Play','blade'],['picture','Graphics','star'],['sound','Audio','sound'],['data','Saves','save']]
   const tab=p.page||'general'
   const range=(key,name,min=0,max=1,step=.01,unit='%')=>`<label class="setting"><b>${name}</b><input type="range" min="${min}" max="${max}" step="${step}" value="${s[key]}" data-opt="${key}"><output>${num(s[key]*(unit==='%'?100:1))}${unit}</output></label>`
   const toggle=(key,name)=>`<div class="setting"><b>${name}</b><button class="switch" role="switch" data-act="toggle:${key}" aria-checked="${s[key]??(key==='guide')}" aria-label="${name}"><i></i></button></div>`
+  const lighting=()=>select('lighting','Lighting',s.lighting,[['moonlit','Moonlit'],['classic','Classic']])+
+    range('exposure','Brightness',.7,1.5,.05,'×')+
+    (s.quality>0&&s.lighting==='moonlit'&&g.view?.atmo?.ext!==false?toggle('shafts','Light shafts'):'')
+  if(preview)return `<section class="light-preview" aria-label="Lighting preview">
+    <header><div>${label('Paused')}<strong>${esc(g.room.name)}</strong></div>
+      ${button('back','Done '+kbd('Esc'),'check','compact primary')}</header>
+    <div class="light-controls">${lighting()}</div></section>`
   const descriptions={
     story:'A gentler first descent with reduced enemy health and damage.',
     normal:'Enemies flank you and rooms can carry curses. Learn their tells, then strike.',
@@ -60,14 +68,17 @@ function settings(g,p){
     abyss:'Relentless attacks and cursed chambers. Rest only at the smith or after bosses. Earn 60% more silver and experience.'
   }
   return part('Vesperfall','Options',`<div class="tabs">${tabs.map(([id,t,i])=>button('page:'+id,t,i,tab===id?'selected':'')).join('')}</div>
-    <div class="options">
+    <div class="options ${tab==='picture'?'graphics-options':''}">
     ${tab==='general'?`${select('mode','Difficulty',s.mode,[['story','Story'],['normal','Normal'],['nightmare','Nightmare'],['abyss','Abyss']])}
     <p class="dim">${descriptions[s.mode]} ${g.save.run?'Applies to your next descent.':''}</p>
     ${toggle('guide','Aim guide')+toggle('tips','Training hints')+toggle('invert','Invert vertical look')+range('sensitivity','Look speed',.25,2.5,.05,'×')}`:
     tab==='picture'?`${select('quality','Detail',s.quality,[[0,'Performance'],[1,'Balanced'],[2,'High']])}
-    <p class="dim">Balanced uses adaptive resolution. Performance reduces lighting effects. Scenery detail updates in the next room.</p>
+    <p class="dim">Balanced adapts resolution. Scenery detail changes in the next chamber.</p>
+    ${detailed?lighting()+'<div class="lighting-note"><p class="dim">'+
+      (s.lighting==='classic'?'Original lighting and reflections.':'Cool shadows and warm firelight.'+(s.quality===0?' Select Balanced or High for light shafts.':g.view?.atmo?.ext===false?' HDR effects are unavailable on this device.':''))+
+      '</p>'+(g.stage?button('lighting','Preview in chamber','star','compact'):'')+'</div>':''}
     ${toggle('software','Compatibility graphics')}
-    <p class="dim">${g.graphicsFailed?'WebGL is unavailable. Compatibility graphics are active.':'Use simpler 3D models and lighting. This mode starts automatically if WebGL fails.'}</p>
+    <p class="dim">${g.graphicsFailed?'WebGL is unavailable. Compatibility graphics are active.':'Simpler models and lighting. Activates automatically if WebGL fails.'}</p>
     ${range('fov','Field of view',50,80,1,'°')+range('shake','Camera shake')+toggle('numbers','Damage numbers')+toggle('motion','Ambient motion')}
     ${button('fullscreen','Toggle full screen','screen','compact')}`:
     tab==='sound'?`${toggle('muted','Mute all audio')+range('music','Music')+range('sound','Sound effects')}${button('test-audio','Play chime','sound','compact')}`:
@@ -265,6 +276,7 @@ export function panels(g,screen,p){
     case 'armory':return `<div class="shade"></div><section class="panel armory-panel" aria-label="Armory">
       ${armoryHeader(g)}<div class="panel-inner">${arsenal(g,p)}</div></section>`
     case 'options':return settings(g,p)
+    case 'lighting':return settings(g,p,true)
     case 'help':return help(g,p)
     case 'custom':return custom(g,p)
     case 'reward':return reward(g)

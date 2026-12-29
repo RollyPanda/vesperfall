@@ -26,8 +26,9 @@ export function linearPalette(b){
 }
 
 // Wrap a lattice at every octave so there is no seam on repeated samples.
-// Two textures carry changing roughness and albedo, a tangent normal and
-// structure for water/cloud/crystal animation. The byte arrays are CPU cached.
+// Rock RGB stores albedo and alpha drives water, clouds and flames.
+// Relief RGB stores a tangent normal, alpha exposes erosion and raised
+// dry areas to the roughness shader. Both byte arrays are CPU cached.
 let mineralPixels
 function minerals(){
   if(mineralPixels)return mineralPixels
@@ -50,26 +51,35 @@ function minerals(){
   const normal=new Uint8Array(len*4), rock=new Uint8Array(len*4)
   for(let i=0,j=0;i<len;i++,j+=4){
     const d=detail[i], value=h[i], salt=rng(-1,1)
-    const vein=clamp(1-Math.abs(value+.1)*42)*clamp(.15+d*5)
+    // Fractures follow the large mineral layers, breaking up near fine
+    // inclusions. A pale lip and a recessed dark core share a height field.
+    const distance=Math.abs(delta[i]+.085+d*.38)
+    const band=clamp(.46+4*d)
+    const seam=clamp(1-distance*39)*band
+    const lip=clamp(1-Math.abs(distance-.041)*38)*band
     const stain=clamp(.25+value*.6)
     const pit=clamp(-d*8-.8)
-    const shade=.83+.25*d+.13*value+.07*salt+.22*vein-.35*pit
+    const shade=.85+.32*d+.16*value+.05*salt+.18*lip-.38*seam-.35*pit
     rock[j]=clamp(shade-.04*stain)*255
     rock[j+1]=clamp(shade)*255
     rock[j+2]=clamp(shade+.04*stain)*255
     rock[j+3]=clamp(.46+value*1.7+d)*255
-    const dx=(h[i%N?i-1:i+N-1]-h[(i+1)%N?i+1:i-N+1])*5+salt*.04
-    const dy=(h[(i+len-N)%len]-h[(i+N)%len])*5+salt*.04
+    normal[j+3]=clamp(delta[i]*.94+.5+.46*seam+.29*pit-.24*lip)*255
+    h[i]+=.025*lip-.075*seam-.037*pit
+  }
+  for(let i=0,j=0;i<len;i++,j+=4){
+    const dx=(h[i%N?i-1:i+N-1]-h[(i+1)%N?i+1:i-N+1])*5
+    const dy=(h[(i+len-N)%len]-h[(i+N)%len])*5
     const mz=1/Math.sqrt(dx*dx+dy*dy+1)
     normal[j]=128+127*dx*mz; normal[j+1]=128+127*dy*mz
-    normal[j+2]=128+127*mz; normal[j+3]=clamp(delta[i]*1.1+.5)*255
+    normal[j+2]=128+127*mz
   }
   mineralPixels={rock,normal,size:N}
   return mineralPixels
 }
 function tileTexture(data,size){
   const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat)
-  t.generateMipmaps=true;t.minFilter=THREE.LinearMipMapLinearFilter
+  t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter
   t.magFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.RepeatWrapping
   t.anisotropy=2;t.needsUpdate=true
   return t
@@ -159,7 +169,7 @@ function brocade(){
   }
   fabricPixels=pixels
   const t=new THREE.DataTexture(pixels,width,height)
-  t.generateMipmaps=true;t.minFilter=THREE.LinearMipMapLinearFilter;t.magFilter=THREE.LinearFilter
+  t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter
   t.needsUpdate=true
   return t
 }
@@ -173,10 +183,10 @@ export function paletteMaterials(p,biome,high){
   // and a darker band for the repeating arches above the horizon.
   const stone=(floor)=>{
     const wet=biome===1&&floor
-    const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:floor?.64:.93,metalness:floor?.18:.04})
+    const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:floor?.64:.93,metalness:.025})
     if(high){
       material.normalMap=relief
-      const amt=floor?.54:.85
+      const amt=floor?.48:.81
       material.normalScale.set(amt,amt)
     }
     material.onBeforeCompile=program=>{
@@ -186,20 +196,35 @@ export function paletteMaterials(p,biome,high){
       u.lowSky={value:new THREE.Color(...p.haze)}
       program.fragmentShader='uniform float worldTime;\nuniform vec3 highSky;\nuniform vec3 lowSky;\n'+program.fragmentShader.replace(
         '#include <map_fragment>',
-        'vec4 Rock = texture2D(map,vMapUv); diffuseColor.rgb *= Rock.rgb;'
+        `vec4 Rock = texture2D(map,vMapUv);
+        diffuseColor.rgb *= Rock.rgb;
+        #ifdef USE_NORMALMAP
+          vec4 stoneRelief=texture2D(normalMap,vNormalMapUv);
+          float dry=mix(Rock.a,stoneRelief.a,.63);
+        #else
+          float dry=Rock.a;
+        #endif`
       ).replace('#include <roughnessmap_fragment>',floor?
-        'float roughnessFactor = mix('+(wet?'0.21,0.63':'0.37,0.87')+', Rock.a);':
-        'float roughnessFactor = 0.68 + 0.3 * Rock.a;'
+        `float film=1.-smoothstep(.12,.88,dry);
+        diffuseColor.rgb*=1.-film*${wet?'.22':'.095'};
+        float roughnessFactor=mix(${wet?'.68,.22':'.83,.4'},film);`:
+        'float roughnessFactor = 0.65 + 0.31 * dry;'
       )
-      if(!floor)return
-      if(wet&&high)program.fragmentShader=program.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
+      if(high){
+        // A water film fills fine pores, softening their normal response.
+        // Use the relief texel already read for roughness.
+        const ripples=wet?`
         vec2 rip = texture2D(map,vMapUv.yx * 1.4 + worldTime * vec2(.04,.018)).aa;
         rip.y = texture2D(map,vMapUv * .92 + worldTime * vec2(-.045,.016)).a;
-        normal=normalize(normal+(viewMatrix*vec4(rip.x-.5,0.,rip.y-.5,0.)).xyz*.09*(1.-Rock.a));
-        diffuseColor.rgb += vec3(.008,.033,.027) * pow(clamp(1.-abs(rip.x-rip.y)*3.,0.,1.),4.);`
-      )
+        normal=normalize(normal+(viewMatrix*vec4(rip.x-.5,0.,rip.y-.5,0.)).xyz*.076*film);
+        diffuseColor.rgb += vec3(.009,.039,.03) * film * pow(clamp(1.-abs(rip.x-rip.y)*3.,0.,1.),4.);`:''
+        program.fragmentShader=program.fragmentShader.replace('#include <normal_fragment_maps>',`
+          vec3 reliefN=stoneRelief.xyz*2.-1.;
+          reliefN.xy*=normalScale${wet?'*(1.-.46*film)':''};
+          normal=normalize(tbn*reliefN);
+          ${ripples}`)
+      }
+      if(!floor)return
       program.fragmentShader=program.fragmentShader.replace(
         '#include <opaque_fragment>',
         `vec3 sight=normalize(vViewPosition);
@@ -208,12 +233,40 @@ export function paletteMaterials(p,biome,high){
         vec3 glow=mix(lowSky,highSky,clamp(reflected.y+.2,0.,1.));
         glow*=smoothstep(-.04,.36,reflected.y-.07*sin(12.*reflected.x));
         float skyLobe=pow(max(dot(normalize(vec3(.3,.48,-1.)),reflected),0.),35.);
-        outgoingLight+=(glow*(edge*.29+.03)+highSky*skyLobe*.172)*
-          pow(1.-Rock.a*.8,2.)*${wet?'1.28':'0.54'};
+        vec3 reflectedSky=(glow*(edge*.29+.03)+highSky*skyLobe*.172)*
+          pow(1.-dry*.8,2.)*${wet?'1.28':'0.54'};
+        #ifdef USE_ENVMAP
+          reflectedSky*=.62;
+        #endif
+        outgoingLight+=reflectedSky;
         #include <opaque_fragment>`
       )
     }
     material.customProgramCacheKey=()=>floor?'VesperRockFloor'+(wet?'Wet':''):'VesperWall'
+    return material
+  }
+  function bronze(){
+    const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.53,
+      emissive:0x351f0c,emissiveIntensity:.34,side:THREE.DoubleSide})
+    if(!high)return material
+    // Use the same relief map at a finer scale. Oxide is dull, porous and
+    // less metallic than the exposed alloy on the high parts of a fitting.
+    material.normalMap=relief
+    material.normalScale.set(.19,.19)
+    material.customProgramCacheKey=()=>'VesperBronze'
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>',`
+          vec4 alloy=texture2D(normalMap,vNormalMapUv*2.47);
+          float oxide=smoothstep(.49,.96,alloy.a);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.29,.68,.83)+vec3(.003,.026,.021),oxide*.65);
+          float roughnessFactor=mix(.32,.77,oxide);`)
+        .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(.66,.17,oxide);')
+        .replace('#include <normal_fragment_maps>',`
+          vec3 nAlloy=alloy.xyz*2.-1.;
+          nAlloy.xy*=normalScale*(.68+oxide);
+          normal=normalize(tbn*nAlloy);`)
+    }
     return material
   }
   const makeBasic=(side=THREE.FrontSide,options={})=>new THREE.MeshBasicMaterial({vertexColors:true,side,...options})
@@ -227,7 +280,7 @@ export function paletteMaterials(p,biome,high){
   }
   const materials={
     floor:stone(true),stone:stone(false),
-    bronze:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.53,emissive:0x351f0c,emissiveIntensity:.34,side:THREE.DoubleSide}),
+    bronze:bronze(),
     // Vertex lighting is precomputed for the distant skyline and fine trim.
     horizon:makeBasic(THREE.DoubleSide),far:makeBasic(THREE.DoubleSide,{fog:false}),
     trim:makeBasic(THREE.DoubleSide),light:makeBasic(THREE.DoubleSide),
@@ -300,7 +353,10 @@ export function paletteMaterials(p,biome,high){
       diffuseColor.rgb=mix(diffuseColor.rgb,stitch*fold,cloth.r);
       diffuseColor.rgb=mix(diffuseColor.rgb,enamel,cloth.g)*cloth.b;`)
   }
+  let disposed=false
   return {clock,map,relief,materials,dispose(){
+    if(disposed)return
+    disposed=true
     for(const mat of Object.values(materials))mat.dispose()
     map.dispose();relief.dispose();corona.dispose();cloth.dispose()
   }}
