@@ -117,6 +117,7 @@ do
 done
 NO_GL=1 node tests/release.mjs
 NO_GL=1 node tests/campaign.mjs
+NO_GL=1 node tests/campaign.mjs --train
 ```
 
 Browser tests use Playwright Core with an installed Chromium. Set `CHROME` to its executable path if it differs from `/usr/bin/chromium`. Stop the game server before testing. Run the launcher and release tests sequentially because they use port 8137. The release tests open the production file. Other scenarios use a separate `dist/Test.html` with a controllable clock. The Mac ZIP excludes that test page. See [combat playtests](docs/playtest.md) for reproducible balance checks.

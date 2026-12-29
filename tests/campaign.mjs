@@ -5,6 +5,7 @@ import {build} from 'esbuild'
 import {resolve} from 'node:path'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+const train=process.argv.includes('--train')
 const url='http://127.0.0.1:8137/'
 const controller=await build({stdin:{contents:`
   import {styles,decide} from './tests/battle-policy.mjs'
@@ -48,16 +49,62 @@ try{
   const ready=name=>page.waitForSelector('body[data-page="'+name+'"]')
   const shot=name=>page.screenshot({path:'tests/output/'+(process.env.NAME||'')+'campaign-'+name+'.png',animations:'disabled'})
   const stats=()=>page.evaluate(()=>{
-    const g=window.__game,r=g.run,b=g.save.book
+    const g=window.__game,r=g.run,b=g.save.book,a=g.save.armory
     return {depth:r.depth,claimed:r.claimed,type:r.type,won:r.won,mastery:b.mastery[0],
-      rank:g.save.armory.slots.weapon.rank,art:g.save.settings.arts?.[0],wins:b.wins,secrets:b.secrets,
+      level:a.level,xp:a.xp,skills:a.skills,rank:a.slots.weapon.rank,art:g.save.settings.arts?.[0],wins:b.wins,secrets:b.secrets,
       warning:g.vault.warning,kills:r.kills,flasks:r.flasks,hp:r.hp,relics:r.relics,pending:r.pending}
   })
+  let reloads=0
   const restore=async name=>{
     const before=await stats()
     await init()
     await click('continue');await ready(name)
     assert.deepEqual(await stats(),before)
+    reloads++
+  }
+  // Exercise the whole reward loop without granting XP or calling train()
+  // directly. The untrained route stays available as a combat baseline.
+  const order=['vitality','strength','speed','dexterity','defense','endurance','spirit']
+  const career=()=>page.evaluate(()=>{
+    const g=window.__game,a=g.kit.armory
+    return {level:a.level,xp:a.xp,skills:a.skills||{},talents:a.talents,stats:g.stats,
+      maxHP:g.engine?.data.hero.max,hp:g.run?.hp}
+  })
+  let spent=0
+  const invest=async (screen,levels)=>{
+    const before=await career()
+    assert.equal(before.level*2-spent,levels*2)
+    await key('KeyU');await ready('armory')
+    const points=async()=>(await page.locator('.points-available').innerText()).trim().toLowerCase()
+    assert.equal(await points(),levels*2+' skill points')
+    while(spent<before.level*2){
+      const id=order[spent%order.length],old=await career()
+      await click('invest:'+id)
+      const after=await career()
+      assert.equal(after.skills[id],(old.skills[id]||0)+1)
+      assert.deepEqual(after.talents,before.talents)
+      assert.equal(after.xp,before.xp)
+      assert.equal(after.level,before.level)
+      assert.equal(Object.keys(old.stats).filter(k=>old.stats[k]!==after.stats[k]).length,2)
+      assert.equal(await page.locator('[data-attribute="'+id+'"] .lit').count(),after.skills[id])
+      if(screen==='reward'){
+        assert.ok(Math.abs(after.maxHP-after.stats.hp)<0.01)
+        const fraction=s=>(s.hp-1)/(s.stats.hp-1)
+        assert.ok(Math.abs(fraction(old)-fraction(after))<1e-5)
+      }
+      spent++
+    }
+    assert.equal(await points(),'0 skill points')
+    assert.equal(await page.locator('.change-rank.invest:enabled').count(),0)
+    await click('records')
+    assert.equal(await page.locator('tr[data-stat]').count(),18)
+    await click('overview');await key('Escape');await ready(screen)
+    if(screen==='reward'){
+      const snapshot=await career()
+      await restore(screen)
+      assert.deepEqual(await career(),snapshot)
+    }
+    console.log('  Level',before.level,'·',spent,'ranks trained through Character')
   }
   await init()
   await click('options');await click('choose:mode:story')
@@ -66,6 +113,7 @@ try{
   await key('Escape')
   await click('armory');await click('armtab:talents');await click('learn:anvil')
   await key('Escape')
+  if(train)await invest('title',1)
   // Seed 15 visits the bells, all three bosses, a blood altar and the smith.
   await page.evaluate(()=>window.__game.newRun({seed:15}))
   const route='entry hunt vault boss meteor ward horde boss hunt shrine trader boss'.split(' ')
@@ -75,6 +123,14 @@ try{
     const depth=index+1,type=route[index]
     await ready('play')
     assert.equal(await page.locator('#compat-world').count(),process.env.NO_GL?1:0)
+    if(train&&depth===1){
+      // Start the fight before opening Character. No mid-fight respecs.
+      await page.evaluate(()=>window.__game.play(1/90,{mx:0,mz:1,dx:0,dz:1,buttons:0},false))
+      await key('KeyU');await ready('armory')
+      assert.equal(await page.locator('.change-rank:enabled').count(),0)
+      assert.equal(await target('refund-all').isEnabled(),false)
+      await key('Escape');await ready('play')
+    }
     const encounter=await page.evaluate(()=>window.encounter())
     console.log(depth,type,encounter.stage,encounter.ticks)
     assert.equal(encounter.type,type)
@@ -87,6 +143,12 @@ try{
     assert.equal(s.claimed,true)
     assert.equal(s.mastery,s.kills)
     assert.equal(s.warning,'')
+    if(train&&s.pending.levels){
+      const banner=await page.locator('.rise-reward').innerText()
+      assert.ok(banner.toLowerCase().includes('+'+(2*s.pending.levels)+' skill points'))
+      if(depth===1)await shot('level')
+      await invest('reward',s.pending.levels)
+    }
     if(type==='vault')assert.equal(s.secrets,1)
     if(type==='trader')await click('trade:cache')
     if(depth===4)await restore('reward')
@@ -131,6 +193,14 @@ try{
   assert.equal(more.warning,'')
   await restore('play')
   assert.equal(await page.locator('#skill small').textContent(),'Starstep')
+  if(train){
+    const final=await career()
+    assert.equal(Object.keys(final.skills).length,order.length)
+    assert.equal(Object.values(final.skills).reduce((sum,r)=>sum+r,0),2*final.level)
+    assert.equal(await page.locator('#lv').textContent(),String(final.level))
+    assert.equal(await page.locator('#available').textContent(),'')
+    console.log('PASS',spent,'points spent across all seven attributes, preserved into Endless')
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS 12 chambers, mastery, vault, forge, trader, 3 bosses, 4 reloads, victory and Endless')
+  console.log('PASS 12 chambers, mastery, vault, forge, trader, 3 bosses,',reloads,'reloads, victory and Endless')
 }finally{await browser.close()}
