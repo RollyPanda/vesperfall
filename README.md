@@ -2,7 +2,7 @@
 
 **1.3.0 · Moonlit** · A third-person action roguelite for desktop Chrome. Cross twelve chambers, challenge the three sovereigns and take your build into Endless or retire with the crown. A failed descent leaves a reflection of your fighting style in the Mirror Court.
 
-[Download for Mac](https://github.com/RollyPanda/vesperfall/releases/download/v1.3.0/Vesperfall-Mac.zip) · [Standalone HTML](https://github.com/RollyPanda/vesperfall/releases/download/v1.3.0/Vesperfall.html) · [Compare 1.2 and 1.3](https://github.com/RollyPanda/vesperfall/releases/download/v1.3.0/Vesperfall-Compare.html) · [Release notes](https://github.com/RollyPanda/vesperfall/releases/tag/v1.3.0)
+[Download for Mac](https://raw.githubusercontent.com/RollyPanda/vesperfall/downloads/v1.3.0/Vesperfall-Mac.zip) · [Compare 1.2 and 1.3](https://raw.githubusercontent.com/RollyPanda/vesperfall/downloads/v1.3.0/Vesperfall-Compare.zip) · [Release notes](https://github.com/RollyPanda/vesperfall/releases/tag/v1.3.0) · [SHA-256](https://raw.githubusercontent.com/RollyPanda/vesperfall/downloads/v1.3.0/SHA256SUMS.txt)
 
 ![A Warrior at the First Seal in Moonfall Cloister, captured on High](docs/moonfall.webp)
 
@@ -12,7 +12,7 @@
 2. If macOS blocks the launcher, press **⌘O** in Chrome and choose **Vesperfall.html**. In a source checkout the same page is in **dist/**. The standalone page includes the art, fonts, music, JavaScript and WebAssembly. No installation or network connection is required.
 3. Use one regular Chrome profile and the same launch method each time. The web preview, a downloaded file and localhost have separate saves. Before updating or switching, use **Options → Saves → Export save**. Choose **Import save** on the new copy. Import replaces the entire roster and active descent. Export any destination profile you want to keep first.
 
-See [Mac help](MAC-HELP.txt) for launch troubleshooting.
+See [Mac help](MAC-HELP.txt) for launch troubleshooting. The [comparison ZIP](https://raw.githubusercontent.com/RollyPanda/vesperfall/downloads/v1.3.0/Vesperfall-Compare.zip) is optional. Extract it and open **Vesperfall-Compare.html** in Chrome to drag a divider across five matching views from 1.2 and 1.3.
 
 ### Graphics
 
